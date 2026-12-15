@@ -30,7 +30,7 @@ main{flex:1;min-width:0;padding:24px 28px}
 .top{display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap}
 h1{font-size:24px;font-weight:700;letter-spacing:-.02em}
 .sp{flex:1}
-.btn{background:var(--primary);color:#fff;padding:9px 16px;border-radius:10px;font-weight:600;transition:.15s}
+.btn{background:var(--primary);color:#fff;padding:9px 16px;border-radius:10px;font-weight:600;transition:.08s}
 .btn:hover{background:var(--accent);transform:translateY(-1px)}
 .btn.ghost{background:#fff;color:var(--fg);border:1px solid var(--line)}.btn.ghost:hover{background:#fafafa}
 .btn.sm{padding:5px 10px;font-size:12px;border-radius:8px}
@@ -44,12 +44,12 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 .grid2{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}
 @media(max-width:1000px){.grid2{grid-template-columns:1fr}}
 .board{display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:14px;overflow-x:auto;padding-bottom:10px}
-.col{background:#ececec;border-radius:var(--r);padding:10px;min-height:300px;transition:.15s}
+.col{background:#ececec;border-radius:var(--r);padding:10px;min-height:300px;transition:.08s}
 .col.over{background:#dbeafe;outline:2px dashed var(--primary)}
 .col h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:#525252;padding:4px 6px 10px;display:flex;align-items:center;gap:8px}
 .col h3 em{font-style:normal;background:#fff;border-radius:99px;padding:0 8px;font-size:11px}
 .dot{width:9px;height:9px;border-radius:50%}
-.task{background:#fff;border-radius:12px;padding:12px;margin-bottom:9px;border:1px solid var(--line);cursor:grab;transition:.15s;border-left:4px solid var(--c,#ccc)}
+.task{background:#fff;border-radius:12px;padding:12px;margin-bottom:9px;border:1px solid var(--line);cursor:grab;transition:.08s;border-left:4px solid var(--c,#ccc)}
 .task:hover{box-shadow:0 6px 18px #0000001a;transform:translateY(-2px)}
 .task.drag{opacity:.4}
 .task h4{font-size:13.5px;font-weight:600;margin-bottom:8px;line-height:1.35}
@@ -67,9 +67,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 .day:hover{border-color:var(--primary)}.day.today{border:2px solid var(--primary)}.day.out{opacity:.4}
 .day b{font-size:12px}.pill{display:block;font-size:10.5px;padding:2px 6px;border-radius:6px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:var(--c)}
 .pill.done{opacity:.45;text-decoration:line-through}
+html,body,button,a,.task,.nav{touch-action:manipulation}
+#auth{position:fixed;inset:0;background:#f5f5f5;z-index:60;display:none;place-items:center;padding:16px}#auth.on{display:grid}
+#auth .abox{background:#fff;border-radius:18px;padding:26px;width:min(380px,100%);box-shadow:0 10px 40px #0001}
+#auth label{display:block;font-size:12px;font-weight:600;color:#525252;margin:12px 0 4px}#auth input{width:100%}
 .modal-bg{position:fixed;inset:0;background:#0009;display:none;place-items:center;z-index:50;padding:16px}
 .modal-bg.on{display:grid}
-.modal{background:#fff;border-radius:18px;width:min(640px,100%);max-height:92vh;overflow:auto;padding:22px;animation:pop .2s}
+.modal{background:#fff;border-radius:18px;width:min(640px,100%);max-height:92vh;overflow:auto;padding:22px;animation:pop .12s}
 @keyframes pop{from{transform:scale(.96);opacity:0}}
 .modal label{display:block;font-size:12px;font-weight:600;color:#525252;margin:12px 0 4px}
 .modal input,.modal select,.modal textarea{width:100%}
@@ -176,17 +180,23 @@ input,select,textarea{font-size:16px}
     <div class="small" style="margin-top:6px" id="xptxt"></div>
     <div style="display:flex;gap:6px;margin-top:10px"><button class="btn sm ghost" id="exp" style="flex:1">Exportar</button><button class="btn sm ghost" id="imp" style="flex:1">Importar</button></div>
     <button class="btn sm ghost" style="width:100%;margin-top:6px;color:var(--bad)" onclick="openWipe()">🧹 Zerar dados comerciais</button>
+    <div id="cloudBox" style="display:none;margin-top:10px"><div class="small" id="syncSt" style="color:#a3a3a3">☁ Conectado</div>
+      <div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm ghost" style="flex:1" onclick="openTeam()">👥 Equipe</button><button class="btn sm ghost" style="flex:1" onclick="logout()">Sair</button></div>
+      <div class="small" id="cloudMe" style="color:#737373;margin-top:4px;overflow:hidden;text-overflow:ellipsis"></div></div>
   </div>
 </aside>
 <main id="app"></main>
 
+<div id="auth"></div>
 <div class="modal-bg" id="mbg"><div class="modal" id="modal"></div></div>
 <div class="toast" id="toast"></div>
 <canvas id="fx"></canvas>
 <input type="file" id="file" accept=".json" hidden>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const KEY='motorclick-tarefas-v1';
+let sb=null,cloudUser=null,synced={},syncedSet={},syncT=null,syncing=false,pendingRender=false;
 const COLS=[['todo','A fazer','#94a3b8'],['doing','Em andamento','#2a85ff'],['review','Aguardando aprovação','#f59e0b'],['done','Concluído','#16a34a']];
 const STAGES=[['new','Novo lead','#94a3b8'],['contact','Contatado','#0ea5e9'],['meeting','Reunião agendada','#ec4899'],['trial','Teste grátis','#8b5cf6'],['proposal','Proposta','#f59e0b'],['support','Suporte (fechado)','#16a34a'],['lost','Perdido','#ef4444']];
 const ORIGINS=['Meta Ads','Google Ads','Indicação','Orgânico','WhatsApp','Outbound'];
@@ -250,15 +260,19 @@ function seed(){
   };
 }
 let S=JSON.parse(localStorage.getItem(KEY)||'null')||seed();
+const LOSS_DEFAULT=['Não é oficina','Achou caro','Não responde','Já usa outro sistema','Sem interesse no momento','Prefere papel ou planilha','Oficina muito pequena','Vai pensar / adiou a decisão','Número errado ou inválido','Outro'];
+function normalize(){
 S.leads=S.leads||[];S.sales=S.sales||[];S.payments=S.payments||[];S.expenses=S.expenses||[];if(!S.finStart)S.finStart=today().slice(0,7);S.traffic=S.traffic||[];S.salesGoal=S.salesGoal||10;
 /* Motivos de perda padronizados (configuráveis em Leads › Perdas › Configurar motivos) */
-const LOSS_DEFAULT=['Não é oficina','Achou caro','Não responde','Já usa outro sistema','Sem interesse no momento','Prefere papel ou planilha','Oficina muito pequena','Vai pensar / adiou a decisão','Número errado ou inválido','Outro'];
 if(!S.lossReasons)S.lossReasons=LOSS_DEFAULT.map(n=>({id:uid(),name:n,active:true}));
 /* v2 do funil: etapa Reunião agendada entra no índice 2 e Fechado vira Suporte */
 if(!S.funnelV2){S.leads.forEach(l=>{if(l.stage==='won')l.stage='support';if((l.reach||0)>=2)l.reach=(l.reach||0)+1});S.funnelV2=true}
 S.leads.forEach(l=>{if(l.attempts==null)l.attempts=0;if(l.stage!=='lost')return;if(!l.lostAt)l.lostAt=l.lastTouch||l.created||Date.now();
   if(!l.lostReasonId&&l.lostReason){const r=S.lossReasons.find(x=>x.name.toLowerCase()===String(l.lostReason).trim().toLowerCase());if(r)l.lostReasonId=r.id}});
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+S.members=S.members||[];S.tasks=S.tasks||[];S.approvals=S.approvals||[];S.activity=S.activity||[];
+}
+normalize();
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(S));if(cloudUser)cloudQueue()};
 let view=location.hash.slice(1)||'painel';
 let filter={q:'',who:'',cat:''};
 const member=id=>S.members.find(m=>m.id===id)||{name:'—',color:'#999'};
@@ -795,7 +809,118 @@ document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA|SELECT/.tes
 document.getElementById('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='motorclick-tarefas-backup-'+today()+'.json';a.click()};
 document.getElementById('imp').onclick=()=>file.click();
 document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.tasks)throw 0;S=d;save();render();toast('Backup importado!')}catch{toast('Arquivo inválido')}})};
-render();save();
+
+/* ================= Banco compartilhado (Supabase) =================
+   Cada registro vira uma linha em public.items (kind, id, data). Login por e-mail e senha,
+   com confirmação no e-mail; só e-mails da tabela allowed_emails conseguem se cadastrar. */
+const SB_URL='https://rozssndctsfllspgordy.supabase.co',SB_KEY='sb_publishable_N0hoqE2LDuwPLDTQ23R7sw_1AV-9vCv';
+const COLL=['leads','sales','tasks','payments','expenses','traffic','approvals','lossReasons','members','activity'];
+const SETK=['salesGoal','finStart','funnelV2','goals','funnel','routine','xp','streak','lastActive']; // tudo compartilhado; só a identidade (S.me) é de cada login
+const APP_URL=location.origin+location.pathname;
+function snap(){const o={},st={};COLL.forEach(k=>{o[k]={};(S[k]||[]).forEach(x=>{if(x&&typeof x==='object'){if(!x.id)x.id=uid();o[k][x.id]=JSON.stringify(x)}})});SETK.forEach(k=>st[k]=JSON.stringify(S[k]===undefined?null:S[k]));return [o,st]}
+function setSync(t,bad){const e=document.getElementById('syncSt');if(e){e.textContent=t;e.style.color=bad?'#fca5a5':'#a3a3a3'}}
+function cloudQueue(){if(!cloudUser)return;setSync('☁ Salvando…');clearTimeout(syncT);syncT=setTimeout(cloudPush,200)}
+async function cloudPush(){
+  if(!cloudUser)return;if(syncing){cloudQueue();return}syncing=true;
+  try{const [o,st]=snap(),up=[],del={},ups=[];
+    COLL.forEach(k=>{const was=synced[k]||{};for(const id in o[k])if(was[id]!==o[k][id])up.push({kind:k,id,data:JSON.parse(o[k][id])});for(const id in was)if(!(id in o[k]))(del[k]=del[k]||[]).push(id)});
+    SETK.forEach(k=>{if(syncedSet[k]!==st[k])ups.push({key:k,data:JSON.parse(st[k])})});
+    for(let i=0;i<up.length;i+=400){const {error}=await sb.from('items').upsert(up.slice(i,i+400));if(error)throw error}
+    for(const k in del)for(let i=0;i<del[k].length;i+=200){const {error}=await sb.from('items').delete().eq('kind',k).in('id',del[k].slice(i,i+200));if(error)throw error}
+    if(ups.length){const {error}=await sb.from('settings').upsert(ups);if(error)throw error}
+    up.forEach(r=>{(synced[r.kind]=synced[r.kind]||{})[r.id]=o[r.kind][r.id]});for(const k in del)del[k].forEach(id=>delete synced[k][id]);ups.forEach(r=>syncedSet[r.key]=st[r.key]);
+    setSync('☁ Tudo salvo no banco')}
+  catch(e){console.error(e);setSync('⚠ Sem conexão: tentando de novo',1);clearTimeout(syncT);syncT=setTimeout(cloudPush,5000)}
+  finally{syncing=false}
+}
+async function cloudLoad(){
+  const rows=[];for(let f=0;;f+=1000){const {data,error}=await sb.from('items').select('kind,id,data').range(f,f+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
+  const {data:sets,error:e2}=await sb.from('settings').select('key,data');if(e2)throw e2;
+  if(!rows.length){synced={};syncedSet={};return 'vazio'} // banco novo: os dados deste navegador sobem no primeiro salvamento
+  COLL.forEach(k=>S[k]=[]);rows.forEach(r=>{if(COLL.includes(r.kind))S[r.kind].push(r.data)});
+  sets.forEach(s=>{if(SETK.includes(s.key)&&s.data!==null)S[s.key]=s.data});
+  S.activity.sort((a,b)=>(b.t||0)-(a.t||0));S.tasks.sort((a,b)=>(a.created||0)-(b.created||0));S.leads.sort((a,b)=>(a.created||0)-(b.created||0));
+  const [o,st]=snap();synced=o;syncedSet=st;return 'ok'
+}
+function applyRemote(p){
+  const t=p.table,n=p.new||{},old=p.old||{};
+  if(p.eventType!=='DELETE'&&n.updated_by&&cloudUser&&n.updated_by===cloudUser.id&&t==='items')return;
+  if(t==='items'){const k=n.kind||old.kind,id=n.id||old.id;if(!COLL.includes(k))return;S[k]=S[k]||[];const i=S[k].findIndex(x=>x.id===id);synced[k]=synced[k]||{};
+    if(p.eventType==='DELETE'){if(i>=0)S[k].splice(i,1);delete synced[k][id]}
+    else{if(i>=0)S[k][i]=n.data;else k==='activity'?S[k].unshift(n.data):S[k].push(n.data);synced[k][id]=JSON.stringify(n.data)}}
+  else if(t==='settings'&&SETK.includes(n.key)){S[n.key]=n.data;syncedSet[n.key]=JSON.stringify(n.data)}
+  localStorage.setItem(KEY,JSON.stringify(S));softRender()
+}
+function softRender(){const a=document.activeElement,busy=document.getElementById('mbg').classList.contains('on')||(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)&&document.getElementById('app').contains(a))||document.querySelector('.drag');
+  if(busy){pendingRender=true;return}pendingRender=false;render()}
+setInterval(()=>{if(pendingRender)softRender()},2000);
+function ensureMember(){const em=cloudUser.email.toLowerCase();let m=S.members.find(x=>(x.email||'').toLowerCase()===em);
+  if(!m){const nm=(cloudUser.user_metadata&&cloudUser.user_metadata.name)||em.split('@')[0];m={id:'u_'+cloudUser.id.slice(0,8),name:nm,email:em,color:COLORS[S.members.length%COLORS.length]};S.members.push(m)}
+  S.me=m.id}
+
+/* ---- Tela de login ---- */
+let authMode='in';
+function showAuth(msg,ok){const el=document.getElementById('auth');el.classList.add('on');
+  el.innerHTML=`<div class="abox"><div class="logo" style="color:#171717;margin-bottom:6px"><i>⚙</i><span>MOTORCLICK</span></div>
+  <div class="small" style="color:var(--muted);margin-bottom:14px">Central de Tarefas, Leads e Vendas</div>
+  <div class="seg" style="margin-bottom:6px"><button class="${authMode==='in'?'on':''}" onclick="authMode='in';showAuth()">Entrar</button><button class="${authMode==='up'?'on':''}" onclick="authMode='up';showAuth()">Criar login</button></div>
+  ${authMode==='up'?'<label>Seu nome</label><input id="a_name" autocomplete="name" placeholder="Ex.: Marcos">':''}
+  <label>E-mail</label><input id="a_email" type="email" autocomplete="email">
+  <label>Senha</label><input id="a_pass" type="password" autocomplete="${authMode==='up'?'new-password':'current-password'}" placeholder="${authMode==='up'?'Mínimo 6 caracteres':''}">
+  ${msg?`<div class="small" style="margin-top:10px;color:${ok?'var(--ok)':'var(--bad)'}">${esc(msg)}</div>`:''}
+  <button class="btn" style="width:100%;margin-top:14px" id="a_go" onclick="authGo()">${authMode==='up'?'Criar login':'Entrar'}</button>
+  ${authMode==='in'?'<button class="small" style="margin-top:10px;color:var(--accent)" onclick="authReset()">Esqueci minha senha</button>':'<div class="small" style="color:var(--muted);margin-top:10px">Só e-mails liberados pela equipe conseguem criar login. Depois de criar, confirme no link que chega no seu e-mail.</div>'}</div>`;
+  el.querySelectorAll('input').forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')authGo()})}
+function hideAuth(){document.getElementById('auth').classList.remove('on')}
+const authErr=e=>{const m=String(e&&e.message||e);if(/Database error|liberado/i.test(m))return 'Este e-mail não está liberado para a equipe MotorClick. Peça para a Taynara liberar.';
+  if(/Invalid login/i.test(m))return 'E-mail ou senha incorretos.';if(/not confirmed/i.test(m))return 'Confirme seu e-mail primeiro: clique no link que enviamos.';
+  if(/at least 6|Password should/i.test(m))return 'A senha precisa ter pelo menos 6 caracteres.';if(/already registered/i.test(m))return 'Este e-mail já tem login. Use Entrar.';
+  if(/rate limit/i.test(m))return 'Muitas tentativas. Espere alguns minutos e tente de novo.';return m}
+async function authGo(){const g=i=>(document.getElementById(i)||{}).value||'';const email=g('a_email').trim(),password=g('a_pass');
+  if(!email||!password)return showAuth('Preencha e-mail e senha.');document.getElementById('a_go').disabled=true;
+  if(authMode==='up'){const {data,error}=await sb.auth.signUp({email,password,options:{data:{name:g('a_name').trim()},emailRedirectTo:APP_URL}});
+    if(error)return showAuth(authErr(error));if(data.session)return startCloud(data.session.user);authMode='in';return showAuth('Pronto! Enviamos um link para '+email+'. Clique nele para confirmar e depois entre aqui.',1)}
+  const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)return showAuth(authErr(error));startCloud(data.user)}
+async function authReset(){const email=((document.getElementById('a_email')||{}).value||'').trim();if(!email)return showAuth('Digite seu e-mail e clique de novo em "Esqueci minha senha".');
+  const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:APP_URL});showAuth(error?authErr(error):'Enviamos um link para redefinir a senha.',!error)}
+async function askNewPassword(){const p=prompt('Digite sua nova senha (mínimo 6 caracteres):');if(!p)return;const {error}=await sb.auth.updateUser({password:p});toast(error?authErr(error):'Senha alterada!')}
+async function logout(){await cloudPush();await sb.auth.signOut();location.reload()}
+
+async function startCloud(user){
+  cloudUser=user;hideAuth();document.getElementById('app').innerHTML='<div class="empty" style="padding:60px">Carregando dados da equipe…</div>';
+  try{const {data:al,error}=await sb.from('allowed_emails').select('email').limit(1);if(error)throw error;
+    if(!al.length){await sb.auth.signOut();cloudUser=null;return showAuth('Este e-mail não está liberado para a equipe MotorClick.')}
+    const r=await cloudLoad();normalize();ensureMember();
+    if(r==='vazio')toast('☁ Banco novo: enviando os dados deste navegador');
+  }catch(e){console.error(e);toast('⚠ Não consegui carregar o banco. Usando os dados deste navegador.')}
+  if(!document.querySelector('.nav[data-v="'+view+'"]')){view='painel';history.replaceState(null,'',APP_URL+'#painel')}
+  document.getElementById('meSel').disabled=true;
+  document.getElementById('cloudBox').style.display='block';document.getElementById('cloudMe').textContent=user.email;
+  render();save();
+  sb.channel('mc-sync').on('postgres_changes',{event:'*',schema:'public',table:'items'},applyRemote).on('postgres_changes',{event:'*',schema:'public',table:'settings'},applyRemote).subscribe();
+}
+
+/* ---- Equipe e acessos: quem pode criar login ---- */
+async function openTeam(){const {data,error}=await sb.from('allowed_emails').select('email,name').order('created_at');
+  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">👥 Equipe e acessos</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
+  <div class="small" style="color:var(--muted);margin-top:6px">Só estes e-mails conseguem criar login no app. A pessoa entra em “Criar login”, confirma no próprio e-mail e já começa.</div>
+  ${error?`<div class="late small">${esc(error.message)}</div>`:(data||[]).map(a=>`<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><b style="flex:1">${esc(a.name||'')}</b><span class="small">${esc(a.email)}</span>${a.email.toLowerCase()!==cloudUser.email.toLowerCase()?`<button title="Remover acesso" onclick="teamDel('${esc(a.email)}')">🗑</button>`:''}</div>`).join('')}
+  <div class="two" style="margin-top:8px"><div><label>Nome</label><input id="tm_name"></div><div><label>E-mail</label><input id="tm_email" type="email"></div></div>
+  <div style="display:flex;gap:8px;margin-top:16px"><div class="sp"></div><button class="btn" onclick="teamAdd()">Liberar acesso</button></div>`;
+  document.getElementById('mbg').classList.add('on')}
+async function teamAdd(){const e=document.getElementById('tm_email').value.trim().toLowerCase(),n=document.getElementById('tm_name').value.trim();if(!/^\S+@\S+\.\S+$/.test(e))return toast('E-mail inválido');
+  const {error}=await sb.from('allowed_emails').insert({email:e,name:n});if(error)return toast(error.message);log(`liberou acesso para ${n||e}`);save();toast('Acesso liberado');openTeam()}
+async function teamDel(e){if(!confirm('Remover o acesso de '+e+'? A pessoa não consegue mais ver os dados.'))return;const {error}=await sb.from('allowed_emails').delete().eq('email',e);if(error)return toast(error.message);openTeam()}
+
+async function boot(){
+  if(!SB_URL||!window.supabase){render();save();return}
+  sb=supabase.createClient(SB_URL,SB_KEY);
+  sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY')setTimeout(askNewPassword,300)});
+  const {data:{session}}=await sb.auth.getSession();
+  if(session)startCloud(session.user);else showAuth(/type=signup|access_token/.test(location.hash)?'E-mail confirmado! Agora é só entrar.':'',1);
+}
+
+boot();
 </script>
 </body>
 </html>
