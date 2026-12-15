@@ -836,7 +836,9 @@ async function cloudPush(){
 async function cloudLoad(){
   const rows=[];for(let f=0;;f+=1000){const {data,error}=await sb.from('items').select('kind,id,data').range(f,f+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
   const {data:sets,error:e2}=await sb.from('settings').select('key,data');if(e2)throw e2;
-  if(!rows.length){synced={};syncedSet={};return 'vazio'} // banco novo: os dados deste navegador sobem no primeiro salvamento
+  if(!rows.length){ // banco novo: começa do zero, sem os dados de exemplo (só o que for real deste navegador sobe)
+    ['leads','sales','traffic'].forEach(k=>S[k]=(S[k]||[]).filter(x=>!x.demo));S.payments=(S.payments||[]).filter(p=>S.sales.some(s=>s.id===p.saleId));
+    S.activity=[];synced={};syncedSet={};return 'vazio'}
   COLL.forEach(k=>S[k]=[]);rows.forEach(r=>{if(COLL.includes(r.kind))S[r.kind].push(r.data)});
   sets.forEach(s=>{if(SETK.includes(s.key)&&s.data!==null)S[s.key]=s.data});
   S.activity.sort((a,b)=>(b.t||0)-(a.t||0));S.tasks.sort((a,b)=>(a.created||0)-(b.created||0));S.leads.sort((a,b)=>(a.created||0)-(b.created||0));
