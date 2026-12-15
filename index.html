@@ -158,6 +158,8 @@ input,select,textarea{font-size:16px}
   <div class="sec">Comercial</div>
   <button class="nav" data-v="leads">👥 Leads <span class="b" id="bLeads">0</span></button>
   <button class="nav" data-v="vendas">💰 Vendas</button>
+  <button class="nav" data-v="financeiro">🏦 Financeiro</button>
+  <button class="nav" data-v="inadimplencia">⏰ Inadimplência <span class="b" id="bInad">0</span></button>
   <button class="nav" data-v="trafego">📈 Tráfego</button>
   <div class="sec">Operação</div>
   <button class="nav" data-v="quadro">🗂 Quadro <span class="b" id="bAberta">0</span></button>
@@ -248,7 +250,7 @@ function seed(){
   };
 }
 let S=JSON.parse(localStorage.getItem(KEY)||'null')||seed();
-S.leads=S.leads||[];S.sales=S.sales||[];S.traffic=S.traffic||[];S.salesGoal=S.salesGoal||10;
+S.leads=S.leads||[];S.sales=S.sales||[];S.payments=S.payments||[];S.expenses=S.expenses||[];if(!S.finStart)S.finStart=today().slice(0,7);S.traffic=S.traffic||[];S.salesGoal=S.salesGoal||10;
 /* Motivos de perda padronizados (configuráveis em Leads › Perdas › Configurar motivos) */
 const LOSS_DEFAULT=['Não é oficina','Achou caro','Não responde','Já usa outro sistema','Sem interesse no momento','Prefere papel ou planilha','Oficina muito pequena','Vai pensar / adiou a decisão','Número errado ou inválido','Outro'];
 if(!S.lossReasons)S.lossReasons=LOSS_DEFAULT.map(n=>({id:uid(),name:n,active:true}));
@@ -467,7 +469,7 @@ function doWipe(){
   if(document.getElementById('w_ok').value.trim().toUpperCase()!=='ZERAR'){document.getElementById('w_ok').focus();toast('Digite ZERAR para confirmar');return}
   const k=new Set([...document.querySelectorAll('.wipe input:checked')].map(i=>i.dataset.k));if(!k.size){toast('Nada marcado');return}
   backupNow('antes-de-zerar');
-  if(k.has('leads'))S.leads=[];if(k.has('sales'))S.sales=[];if(k.has('traffic'))S.traffic=[];
+  if(k.has('leads'))S.leads=[];if(k.has('sales')){S.sales=[];S.payments=[]}if(k.has('traffic'))S.traffic=[];
   if(k.has('auto'))S.tasks=S.tasks.filter(t=>!isAutoTask(t));if(k.has('activity'))S.activity=[];
   log('zerou os dados comerciais para iniciar a operação');save();closeM();render();toast('Pronto! Base comercial zerada. Backup baixado.');
 }
@@ -670,12 +672,94 @@ function saveTask(id){
 }
 
 /* render + events */
+/* ---- Financeiro e Inadimplência ----
+   Cada venda ativa gera uma mensalidade por mês (a partir de S.finStart ou do mês de início, o que vier depois),
+   com vencimento no dia sale.dueDay. Pagamentos ficam em S.payments {saleId, month, paidAt, amount}. */
+const EXP_CATS=['Tráfego pago','Ferramentas','Equipe','Impostos','Outros'];
+let finMonth=today().slice(0,7);
+const monthAdd=(mo,n)=>{const d=new Date(mo+'-15');d.setMonth(d.getMonth()+n);return iso(d).slice(0,7)};
+const monthName=mo=>new Date(mo+'-15').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+const saleDueDay=s=>+s.dueDay||Math.min(28,+String(s.date).slice(8,10)||10);
+function chargesOf(s,upTo){const out=[];let mo=s.date.slice(0,7);if(mo<S.finStart)mo=S.finStart;
+  const end=s.status==='canceled'&&s.canceledAt?s.canceledAt.slice(0,7):upTo;
+  for(let i=0;mo<=end&&mo<=upTo&&i<240;i++,mo=monthAdd(mo,1)){
+    const due=mo+'-'+String(saleDueDay(s)).padStart(2,'0'),p=S.payments.find(x=>x.saleId===s.id&&x.month===mo);
+    out.push({sale:s,month:mo,due,value:+s.value,paid:p,late:!p&&due<today()})}
+  return out}
+const allCharges=upTo=>S.sales.flatMap(s=>chargesOf(s,upTo||today().slice(0,7)));
+const overdue=()=>allCharges().filter(c=>c.late);
+const daysLate=due=>Math.floor((new Date(today())-new Date(due))/864e5);
+function payCharge(saleId,month){const s=S.sales.find(x=>x.id===saleId);if(!s)return;
+  S.payments.push({id:uid(),saleId,month,paidAt:today(),amount:+s.value});log(`registrou o pagamento de “${s.client}” (${month})`);save();render();toast('💵 Pagamento registrado')}
+function unpayCharge(saleId,month){S.payments=S.payments.filter(p=>!(p.saleId===saleId&&p.month===month));save();render()}
+function setDueDay(saleId,v){const s=S.sales.find(x=>x.id===saleId);const d=Math.max(1,Math.min(28,parseInt(v)||10));s.dueDay=d;save();render()}
+function salePhone(s){const l=s.leadId&&S.leads.find(x=>x.id===s.leadId);return s.phone||(l&&l.phone)||''}
+function chargeMsg(s,cs){const tot=cs.reduce((a,c)=>a+c.value,0);
+  return encodeURIComponent(`Olá! Tudo bem? Aqui é da MotorClick. Identificamos ${cs.length>1?cs.length+' mensalidades em aberto':'uma mensalidade em aberto'} do sistema (${cs.map(c=>fmt(c.due)).join(', ')}), no total de ${brl(tot)}. Consegue verificar para nós? Se já pagou, é só desconsiderar e nos mandar o comprovante. Obrigado!`)}
+
+function vFinanceiro(){
+  const mo=finMonth,ch=allCharges(mo<today().slice(0,7)?today().slice(0,7):mo).filter(c=>c.month===mo);
+  const prev=ch.reduce((a,c)=>a+c.value,0),rec=ch.filter(c=>c.paid).reduce((a,c)=>a+c.value,0);
+  const late=ch.filter(c=>c.late).reduce((a,c)=>a+c.value,0),open=prev-rec-late;
+  const exps=S.expenses.filter(e=>e.date.startsWith(mo)),ex=exps.reduce((a,e)=>a+ +e.amount,0),res=rec-ex;
+  const byCat=EXP_CATS.map(c=>[c,exps.filter(e=>e.cat===c).reduce((a,e)=>a+ +e.amount,0)]).filter(x=>x[1]);
+  return `<div class="top"><h1>Financeiro</h1><div class="sp"></div>
+    <button class="btn ghost sm" onclick="finMonth=monthAdd(finMonth,-1);render()">‹</button><b style="min-width:150px;text-align:center;text-transform:capitalize">${monthName(mo)}</b><button class="btn ghost sm" onclick="finMonth=monthAdd(finMonth,1);render()">›</button>
+    <button class="btn" onclick="openExpense()">+ Lançar despesa</button></div>
+  <div class="kpis"><div class="card kpi"><span>Previsto no mês</span><b style="font-size:22px">${brl(prev)}</b></div>
+    <div class="card kpi hl"><span>Recebido</span><b style="font-size:22px">${brl(rec)}</b></div>
+    <div class="card kpi"><span>A receber (no prazo)</span><b style="font-size:22px">${brl(open)}</b></div>
+    <div class="card kpi"><span>Em atraso</span><b style="font-size:22px;color:${late?'var(--bad)':'var(--ok)'}">${brl(late)}</b></div>
+    <div class="card kpi"><span>Despesas</span><b style="font-size:22px">${brl(ex)}</b></div>
+    <div class="card kpi"><span>Resultado (recebido − despesas)</span><b style="font-size:22px;color:${res<0?'var(--bad)':'var(--ok)'}">${brl(res)}</b></div></div>
+  <h2 style="font-size:15px;margin:6px 0 8px">Mensalidades de ${monthName(mo)}</h2>
+  <table class="tbl"><thead><tr><th>Cliente</th><th>Plano</th><th>Valor</th><th>Vence dia</th><th>Vencimento</th><th>Status</th><th></th></tr></thead><tbody>
+  ${ch.sort((a,b)=>a.due.localeCompare(b.due)).map(c=>{const st=c.paid?['Pago em '+fmt(c.paid.paidAt),'#16a34a']:c.late?['Atrasado '+daysLate(c.due)+'d','#ef4444']:['Pendente','#f59e0b'];
+    return `<tr style="--c:${st[1]}"><td class="tt">${esc(c.sale.client)}</td><td>${PLANS[c.sale.plan]?PLANS[c.sale.plan][0]:esc(c.sale.plan)}</td><td><b>${brl(c.value)}</b></td>
+    <td><input type="number" min="1" max="28" value="${saleDueDay(c.sale)}" style="width:58px" onchange="setDueDay('${c.sale.id}',this.value)"></td><td>${fmt(c.due)}</td>
+    <td><span class="tag" style="background:${st[1]}1a;color:${st[1]}">${st[0]}</span></td>
+    <td>${c.paid?`<button class="btn sm ghost" onclick="unpayCharge('${c.sale.id}','${c.month}')">Desfazer</button>`:`<button class="btn sm" onclick="payCharge('${c.sale.id}','${c.month}')">Marcar pago</button>`}</td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Nenhuma mensalidade neste mês. Elas aparecem para cada cliente ativo em Vendas.</td></tr>'}</tbody></table>
+  <div class="grid2" style="margin-top:16px"><div class="card"><h2>Despesas do mês</h2>
+    ${exps.sort((a,b)=>b.date.localeCompare(a.date)).map(e=>`<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)"><span class="small" style="color:var(--muted);width:44px">${fmt(e.date)}</span><span style="flex:1">${esc(e.desc)}</span><span class="tag">${esc(e.cat)}</span><b>${brl(e.amount)}</b><button onclick="delExpense('${e.id}')" title="Excluir">🗑</button></div>`).join('')||'<div class="empty small">Nenhuma despesa lançada neste mês.</div>'}</div>
+    <div class="card"><h2>Despesas por categoria</h2>${byCat.map(([c,v])=>`<div class="rk"><span>${esc(c)}</span><div><div class="b"><div style="width:${v/ex*100}%"></div></div></div><span class="q">${brl(v)}</span></div>`).join('')||'<div class="empty small">Sem despesas.</div>'}</div></div>`;
+}
+function openExpense(){
+  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Lançar despesa</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
+  <label>Descrição</label><input id="e_desc" placeholder="Ex.: Meta Ads, Canva, comissão">
+  <div class="two"><div><label>Valor (R$)</label><input id="e_amount" type="number" step="0.01"></div><div><label>Data</label><input id="e_date" type="date" value="${finMonth===today().slice(0,7)?today():finMonth+'-01'}"></div></div>
+  <label>Categoria</label><select id="e_cat">${EXP_CATS.map(c=>`<option>${c}</option>`).join('')}</select>
+  <div style="display:flex;gap:8px;margin-top:20px"><div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveExpense()">Salvar</button></div>`;
+  document.getElementById('mbg').classList.add('on');document.getElementById('e_desc').focus()}
+function saveExpense(){const g=i=>document.getElementById(i).value;const d=g('e_desc').trim(),a=parseFloat(g('e_amount'));
+  if(!d||!(a>0)){toast('Preencha descrição e valor');return}
+  S.expenses.push({id:uid(),desc:d,amount:a,date:g('e_date')||today(),cat:g('e_cat')});log(`lançou a despesa “${d}” (${brl(a)})`);save();closeM();render()}
+function delExpense(id){if(!confirm('Excluir esta despesa?'))return;S.expenses=S.expenses.filter(e=>e.id!==id);save();render()}
+
+function vInadimplencia(){
+  const od=overdue(),by={};od.forEach(c=>{(by[c.sale.id]=by[c.sale.id]||[]).push(c)});
+  const rows=Object.values(by).map(cs=>({s:cs[0].sale,cs,tot:cs.reduce((a,c)=>a+c.value,0),d:Math.max(...cs.map(c=>daysLate(c.due)))})).sort((a,b)=>b.d-a.d);
+  const tot=rows.reduce((a,r)=>a+r.tot,0),act=S.sales.filter(s=>s.status==='active').length,act30=rows.filter(r=>r.d>30).length;
+  return `<div class="top"><h1>Inadimplência</h1><div class="sp"></div><div class="small" style="color:var(--muted)">Mensalidades vencidas e não pagas. Marque como pago aqui ou no Financeiro.</div></div>
+  <div class="kpis"><div class="card kpi"><span>Total em atraso</span><b style="font-size:24px;color:${tot?'var(--bad)':'var(--ok)'}">${brl(tot)}</b></div>
+    <div class="card kpi"><span>Clientes inadimplentes</span><b>${rows.length}</b></div>
+    <div class="card kpi"><span>Taxa de inadimplência</span><b>${act?Math.round(rows.length/act*100):0}%</b></div>
+    <div class="card kpi"><span>Atraso acima de 30 dias</span><b style="color:${act30?'var(--bad)':'var(--ok)'}">${act30}</b></div></div>
+  <table class="tbl"><thead><tr><th>Cliente</th><th>Mensalidades em aberto</th><th>Total</th><th>Maior atraso</th><th>Vendedor</th><th>Cobrar</th><th></th></tr></thead><tbody>
+  ${rows.map(r=>{const ph=salePhone(r.s),c=r.d>30?'#991b1b':r.d>7?'#ef4444':'#f59e0b';
+    return `<tr style="--c:${c}"><td class="tt">${esc(r.s.client)}${r.s.status==='canceled'?' <span class="small" style="color:var(--muted)">(cancelado)</span>':''}</td>
+    <td>${r.cs.map(x=>`<span class="tag" style="margin-right:4px">${fmt(x.due)}</span>`).join('')}</td><td><b>${brl(r.tot)}</b></td><td><b style="color:${c}">${r.d} dias</b></td><td>${avatar(r.s.who)}</td>
+    <td>${ph?`<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="https://wa.me/${waNum(ph)}?text=${chargeMsg(r.s,r.cs)}">💬 WhatsApp</a>`:`<button class="btn sm ghost" onclick="setSalePhone('${r.s.id}')">+ Telefone</button>`}</td>
+    <td><button class="btn sm" onclick="payCharge('${r.s.id}','${r.cs[0].month}')">Pagou ${fmt(r.cs[0].due)}</button></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Nenhum cliente em atraso. 🎉</td></tr>'}</tbody></table>`;
+}
+function setSalePhone(id){const s=S.sales.find(x=>x.id===id);const p=prompt('WhatsApp de '+s.client+' (com DDD):',salePhone(s));if(p!=null){s.phone=p.trim();save();render()}}
+
 function render(){
   document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===view));
-  const V={leads:vLeads,vendas:vVendas,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
+  const V={leads:vLeads,vendas:vVendas,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
   const banner=hasDemo()?`<div class="banner">🧪 <b>Modo demonstração:</b> leads, vendas e tráfego de exemplo. <button class="btn sm" onclick="clearDemo()">Limpar exemplos e começar de verdade</button></div>`:'';
   document.getElementById('app').innerHTML=banner+(V[view]||vPainel)();
   document.getElementById('bAberta').textContent=S.tasks.filter(t=>t.status!=='done').length;
+  document.getElementById('bInad').textContent=new Set(overdue().map(c=>c.sale.id)).size;
   document.getElementById('bAppr').textContent=S.approvals.filter(a=>a.status==='p').length;
   const me=member(S.me),av=document.getElementById('meAv');av.style.background=me.color;av.textContent=ini(me.name);
   const sel=document.getElementById('meSel');sel.innerHTML=S.members.map(m=>`<option value="${m.id}" ${m.id===S.me?'selected':''}>${esc(m.name)}</option>`).join('');
