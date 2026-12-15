@@ -68,6 +68,23 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 .day b{font-size:12px}.pill{display:block;font-size:10.5px;padding:2px 6px;border-radius:6px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff;background:var(--c)}
 .pill.done{opacity:.45;text-decoration:line-through}
 html,body,button,a,.task,.nav{touch-action:manipulation}
+.tl{max-height:300px;overflow:auto;display:grid;gap:8px;background:#f5f5f5;border-radius:12px;padding:8px}
+.note{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
+.note .nh{display:flex;align-items:center;gap:7px;margin-bottom:4px}.note .nnum{font-size:11px;font-weight:700;color:var(--muted)}
+.note .nb{font-size:13.5px;line-height:1.45;white-space:normal}.note .nret{margin-top:6px;font-size:12px;font-weight:600;color:#be185d}
+.note .nedit{color:var(--accent);margin-top:4px}.ncomp{border:1px solid var(--line);border-radius:12px;padding:8px;margin-top:8px}.ncomp textarea{width:100%;border:0;resize:vertical}
+.flist{display:grid;gap:8px}.frow{display:flex;gap:12px;align-items:center;background:#fff;border:1px solid var(--line);border-left:4px solid #ec4899;border-radius:12px;padding:10px 12px;cursor:pointer}
+.frow:hover{background:#fafcff}.frow.flate{border-left-color:var(--bad)}.frow .fh{font-size:20px;font-weight:800;min-width:64px;text-align:center}.frow.flate .fh{color:var(--bad)}
+/* Natal: gorro na logo e pisca-pisca */
+.logo i,.mtop i{position:relative;overflow:visible}
+.xhat{position:absolute;left:-7px;top:-15px;width:30px;height:24px;transform:rotate(-18deg);pointer-events:none;filter:drop-shadow(0 1px 1px #0005)}
+.mtop .xhat{width:26px;height:21px;top:-13px;left:-6px}
+.lights{display:inline-flex;gap:5px;align-items:center;margin-left:6px;position:relative;top:-1px}
+.lights::before{content:'';position:absolute;left:-3px;right:-3px;top:50%;border-top:1px solid #6b7280;transform:translateY(-1px)}
+.lights b{width:7px;height:7px;border-radius:50%;position:relative;animation:blink 1.2s infinite}
+.lights b:nth-child(1){background:#ef4444}.lights b:nth-child(2){background:#facc15;animation-delay:.3s}.lights b:nth-child(3){background:#22c55e;animation-delay:.6s}.lights b:nth-child(4){background:#3b82f6;animation-delay:.9s}.lights b:nth-child(5){background:#ec4899;animation-delay:.45s}
+@keyframes blink{0%,100%{opacity:1;box-shadow:0 0 7px currentColor,0 0 3px #fff}50%{opacity:.25;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){.lights b{animation:none}}
 #auth{position:fixed;inset:0;background:#f5f5f5;z-index:60;display:none;place-items:center;padding:16px}#auth.on{display:grid}
 #auth .abox{background:#fff;border-radius:18px;padding:26px;width:min(380px,100%);box-shadow:0 10px 40px #0001}
 #auth label{display:block;font-size:12px;font-weight:600;color:#525252;margin:12px 0 4px}#auth input{width:100%}
@@ -155,12 +172,13 @@ input,select,textarea{font-size:16px}
 </style>
 </head>
 <body>
-<header class="mtop"><i>⚙</i>MOTORCLICK<span id="mlvl"></span></header>
+<header class="mtop"><i>⚙<svg class="xhat" viewBox="0 0 40 32" aria-hidden="true"><path d="M5 25 C10 10 20 2 33 6 C30 12 31 18 34 23 Z" fill="#dc2626"/><path d="M14 9 C20 5 27 4 33 6 C31 9 31 11 31 13 C26 9 20 8 14 9Z" fill="#b91c1c" opacity=".55"/><rect x="2" y="22" width="34" height="8" rx="4" fill="#fff"/><circle cx="34" cy="6" r="4.5" fill="#fff"/></svg></i>MOTORCLICK<span class="lights" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span><span id="mlvl"></span></header>
 <aside>
-  <div class="logo"><i>⚙</i><span>MOTORCLICK</span></div>
+  <div class="logo"><i>⚙<svg class="xhat" viewBox="0 0 40 32" aria-hidden="true"><path d="M5 25 C10 10 20 2 33 6 C30 12 31 18 34 23 Z" fill="#dc2626"/><path d="M14 9 C20 5 27 4 33 6 C31 9 31 11 31 13 C26 9 20 8 14 9Z" fill="#b91c1c" opacity=".55"/><rect x="2" y="22" width="34" height="8" rx="4" fill="#fff"/><circle cx="34" cy="6" r="4.5" fill="#fff"/></svg></i><span>MOTORCLICK</span><span class="lights" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></div>
   <button class="nav" data-v="painel">📊 Painel</button>
   <div class="sec">Comercial</div>
   <button class="nav" data-v="leads">👥 Leads <span class="b" id="bLeads">0</span></button>
+  <button class="nav" data-v="fila">📞 Fila do dia <span class="b" id="bFila">0</span></button>
   <button class="nav" data-v="vendas">💰 Vendas</button>
   <button class="nav" data-v="financeiro">🏦 Financeiro</button>
   <button class="nav" data-v="inadimplencia">⏰ Inadimplência <span class="b" id="bInad">0</span></button>
@@ -269,6 +287,7 @@ if(!S.lossReasons)S.lossReasons=LOSS_DEFAULT.map(n=>({id:uid(),name:n,active:tru
 if(!S.funnelV2){S.leads.forEach(l=>{if(l.stage==='won')l.stage='support';if((l.reach||0)>=2)l.reach=(l.reach||0)+1});S.funnelV2=true}
 S.leads.forEach(l=>{if(l.attempts==null)l.attempts=0;if(l.stage!=='lost')return;if(!l.lostAt)l.lostAt=l.lastTouch||l.created||Date.now();
   if(!l.lostReasonId&&l.lostReason){const r=S.lossReasons.find(x=>x.name.toLowerCase()===String(l.lostReason).trim().toLowerCase());if(r)l.lostReasonId=r.id}});
+S.leads.forEach(l=>{if(!l.timeline){l.timeline=l.notes&&String(l.notes).trim()?[{id:uid(),t:l.created||Date.now(),by:l.who,text:String(l.notes).trim(),next:'',time:''}]:[];l.notes=''}});
 S.members=S.members||[];S.tasks=S.tasks||[];S.approvals=S.approvals||[];S.activity=S.activity||[];
 }
 normalize();
@@ -384,7 +403,8 @@ function clearDemo(){if(!confirm('Apagar todos os leads, vendas e dados de tráf
   S.leads=S.leads.filter(x=>!x.demo);S.sales=S.sales.filter(x=>!x.demo);S.traffic=S.traffic.filter(x=>!x.demo);save();render();toast('Dados de exemplo removidos. Agora é tudo de verdade!')}
 function leadAlert(l){if(['support','lost'].includes(l.stage))return '';
   if(l.stage==='new'&&hoursSince(l.created)>=24)return 'Sem contato há '+hoursSince(l.created)+'h';
-  if(l.next&&l.next<today())return 'Ação atrasada ('+fmt(l.next)+')';return ''}
+  if(l.next&&l.next<today())return 'Retorno atrasado ('+fmt(l.next)+(l.nextTime?' '+l.nextTime:'')+')';
+  if(l.next===today()&&l.nextTime&&l.nextTime<nowHM())return 'Retorno atrasado (hoje '+l.nextTime+')';return ''}
 function visLeads(){const q=lf.q.toLowerCase();return S.leads.filter(l=>(!q||(l.name+l.contact+l.phone).toLowerCase().includes(q))&&(!lf.who||l.who===lf.who)&&(!lf.origin||l.origin===lf.origin))}
 
 function moveLead(id,st,opt){
@@ -494,7 +514,7 @@ function lcard(l){
   <h4>${esc(l.name)}</h4><div class="meta"><span class="tag">${esc(l.origin)}</span><b style="color:var(--fg)">${brl(l.value)}</b><span style="flex:1"></span>${avatar(l.who)}</div>
   ${l.contact?`<div class="small" style="color:var(--muted);margin-top:6px">👤 ${esc(l.contact)}</div>`:''}
   <div style="margin-top:6px">${stars(l)}</div>${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:4px">✖ ${esc(l.lostReason)}</div>`:''}
-  ${al?`<div class="late small" style="margin-top:6px">⚠ ${al}</div>`:(l.next?`<div class="small" style="color:var(--muted);margin-top:6px">⏭ Próxima ação: ${fmt(l.next)}</div>`:'')}
+  ${al?`<div class="late small" style="margin-top:6px">⚠ ${al}</div>`:(l.next?`<div class="small" style="color:var(--muted);margin-top:6px">⏭ Retorno: ${whenTxt(l.next,l.nextTime)}</div>`:'')}${(l.timeline||[]).length?`<div class="small" style="color:var(--muted);margin-top:4px">📝 ${l.timeline.length} anotaç${l.timeline.length>1?'ões':'ão'}</div>`:''}
   ${l.stage==='meeting'?`<button class="btn sm" style="margin-top:8px;background:#16a34a" onclick="event.stopPropagation();moveLead('${l.id}','support')">✅ Fechou na reunião</button> `:''}${l.phone?`<a class="btn sm ghost" style="margin-top:8px;display:inline-block;text-decoration:none" href="https://wa.me/${waNum(l.phone)}" target="_blank" onclick="event.stopPropagation()">💬 WhatsApp</a>`:''}<select class="mv" onclick="event.stopPropagation()" onchange="moveLead('${l.id}',this.value)">${STAGES.map(o=>`<option value="${o[0]}" ${l.stage===o[0]?'selected':''}>Mover: ${o[1]}</option>`).join('')}</select></div>`;
 }
 function vLeads(){
@@ -528,8 +548,11 @@ function openLead(id){
   <div><label>Valor mensal (R$)</label><input id="l_value" type="number" step="0.01" value="${l.value}"></div>
   <div><label>Responsável</label><select id="l_who">${S.members.map(x=>`<option value="${x.id}" ${l.who===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div><label>Etapa</label><select id="l_stage">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
-  <div><label>Próxima ação</label><input type="date" id="l_next" value="${l.next||''}"></div></div>
-  <label>Anotações</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…">${esc(l.notes)}</textarea>
+  <div><label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="l_next" value="${l.next||''}" style="flex:1"><input type="time" id="l_time" value="${l.nextTime||''}" style="width:110px"></div></div></div>
+  ${id?`<label>Histórico de contatos</label><div id="tl" class="tl">${tlHtml(l)}</div>
+  <div class="ncomp"><textarea id="n_text" rows="2" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="small" style="color:var(--muted)">Próximo retorno (opcional):</span><input type="date" id="n_date" style="width:auto"><input type="time" id="n_time" style="width:110px"><span class="sp"></span><button class="btn sm" onclick="addNote('${id}')">+ Adicionar anotação</button></div></div>`
+  :`<label>Primeira anotação</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…"></textarea>`}
   ${id?`<label>Tentativas de contato</label>${stars(l)}`:''}
   ${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:8px">Motivo da perda: ${esc(l.lostReason)}${l.lostNote?' · '+esc(l.lostNote):''}</div>`:''}
   <div style="display:flex;gap:8px;margin-top:20px">${id?`<button class="btn ghost" style="color:var(--bad)" onclick="delLead('${id}')">Excluir</button>`:''}<div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveLead('${id||''}')">Salvar</button></div>`;
@@ -538,10 +561,11 @@ function openLead(id){
 function saveLead(id){
   const g=i=>document.getElementById(i).value;const name=g('l_name').trim();if(!name){document.getElementById('l_name').focus();return}
   const plan=g('l_plan');let value=parseFloat(g('l_value'))||0;if(plan!=='pro'&&!value)value=PLANS[plan][1];
-  const v={name,contact:g('l_contact'),phone:g('l_phone'),origin:g('l_origin'),plan,value,who:g('l_who'),next:g('l_next'),notes:g('l_notes')};const st=g('l_stage');
+  const v={name,contact:g('l_contact'),phone:g('l_phone'),origin:g('l_origin'),plan,value,who:g('l_who'),next:g('l_next'),nextTime:g('l_next')?g('l_time'):''};const st=g('l_stage');
+  const nt=id?(document.getElementById('n_text').value.trim()):'';if(nt&&confirm('Você escreveu uma anotação e não clicou em “Adicionar”. Salvar ela também?'))addNote(id);
   let lid=id;
   if(id){const l=S.leads.find(x=>x.id===id);Object.assign(l,v);log(`atualizou o lead “${name}”`);if(st==='lost'&&l.stage!=='lost'){save();openLoss(id);render();return}moveLead(id,st)}
-  else{const l={id:uid(),...v,stage:'new',reach:0,attempts:0,created:Date.now(),lastTouch:Date.now()};lid=l.id;S.leads.push(l);log(`cadastrou o lead “${name}”`);gain(5,'novo lead');if(st==='lost'){save();openLoss(l.id);render();return}if(st!=='new')moveLead(l.id,st)}
+  else{const first=g('l_notes').trim();const l={id:uid(),...v,timeline:first?[{id:uid(),t:Date.now(),by:S.me,text:first,next:'',time:''}]:[],stage:'new',reach:0,attempts:0,created:Date.now(),lastTouch:Date.now()};lid=l.id;S.leads.push(l);log(`cadastrou o lead “${name}”`);gain(5,'novo lead');if(st==='lost'){save();openLoss(l.id);render();return}if(st!=='new')moveLead(l.id,st)}
   save();closeM();render();
 }
 function delLead(id){if(!confirm('Excluir este lead?'))return;S.leads=S.leads.filter(l=>l.id!==id);save();closeM();render()}
@@ -767,9 +791,58 @@ function vInadimplencia(){
 }
 function setSalePhone(id){const s=S.sales.find(x=>x.id===id);const p=prompt('WhatsApp de '+s.client+' (com DDD):',salePhone(s));if(p!=null){s.phone=p.trim();save();render()}}
 
+/* ---- Histórico de contatos do lead (cartões cronológicos, estilo comentários do Trello) ----
+   lead.timeline = [{id,t,by,text,next,time,editedAt,editedBy}]: cada anotação é um cartão fixo na ordem em que foi criado;
+   o texto pode ser corrigido (fica marcado "editado"). Um cartão pode trazer o próximo retorno (data + hora),
+   que vira lead.next / lead.nextTime e alimenta a Fila do dia. */
+const nowHM=()=>{const d=new Date();return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const fmtDT=t=>new Date(t).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const whenTxt=(d,h)=>d?(d===today()?'hoje':d===addDays(1)?'amanhã':fmt(d))+(h?' às '+h:''):'';
+function tlHtml(l){const tl=l.timeline||[];
+  return tl.length?tl.map((n,i)=>`<div class="note" data-n="${n.id}"><div class="nh">${avatar(n.by,22)}<b>${esc(member(n.by).name)}</b><span class="small" style="color:var(--muted)">${fmtDT(n.t)}${n.editedAt?` · editado${n.editedBy&&n.editedBy!==n.by?' por '+esc(member(n.editedBy).name.split(' ')[0]):''}`:''}</span><span class="sp"></span><span class="nnum">${i+1}º</span></div>
+    <div class="nb">${esc(n.text).replace(/\n/g,'<br>')}</div>${n.next?`<div class="nret">📅 Retorno: ${whenTxt(n.next,n.time)}</div>`:''}
+    <button class="small nedit" onclick="editNote('${l.id}','${n.id}')">Editar</button></div>`).join(''):'<div class="empty small" style="padding:10px">Nenhuma anotação ainda. Registre a primeira tentativa de contato abaixo.</div>'}
+function addNote(id){const l=S.leads.find(x=>x.id===id);if(!l)return;const g=i=>document.getElementById(i).value;
+  const text=g('n_text').trim(),d=g('n_date'),h=g('n_time');if(!text){document.getElementById('n_text').focus();return toast('Escreva a anotação')}
+  l.timeline=l.timeline||[];l.timeline.push({id:uid(),t:Date.now(),by:S.me,text,next:d||'',time:d?h:''});
+  if(d){l.next=d;l.nextTime=h;const a=document.getElementById('l_next'),b=document.getElementById('l_time');if(a)a.value=d;if(b)b.value=h}
+  l.lastTouch=Date.now();log(`anotou no lead “${l.name}”${d?' (retorno '+whenTxt(d,h)+')':''}`);save();
+  document.getElementById('tl').innerHTML=tlHtml(l);['n_text','n_date','n_time'].forEach(i=>document.getElementById(i).value='');
+  const tl=document.getElementById('tl');tl.scrollTop=tl.scrollHeight;toast('📝 Anotação salva')}
+function editNote(lid,nid){const l=S.leads.find(x=>x.id===lid),n=l&&(l.timeline||[]).find(x=>x.id===nid);if(!n)return;
+  const el=document.querySelector(`.note[data-n="${nid}"]`);
+  el.querySelector('.nb').innerHTML=`<textarea id="ne_${nid}" rows="3" style="width:100%">${esc(n.text)}</textarea><div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm" onclick="saveNote('${lid}','${nid}')">Salvar</button><button class="btn sm ghost" onclick="document.getElementById('tl').innerHTML=tlHtml(S.leads.find(x=>x.id==='${lid}'))">Cancelar</button></div>`;
+  el.querySelector('.nedit').style.display='none';document.getElementById('ne_'+nid).focus()}
+function saveNote(lid,nid){const l=S.leads.find(x=>x.id===lid),n=l&&(l.timeline||[]).find(x=>x.id===nid);if(!n)return;
+  const t=document.getElementById('ne_'+nid).value.trim();if(!t)return toast('A anotação não pode ficar vazia');
+  if(t!==n.text){n.text=t;n.editedAt=Date.now();n.editedBy=S.me;save()}document.getElementById('tl').innerHTML=tlHtml(l)}
+/* junta anotações de duas pessoas que mexeram no mesmo lead ao mesmo tempo (nenhuma se perde) */
+function mergeTimeline(remote,local){if(!local||!local.timeline||!local.timeline.length)return remote;const m=new Map((remote.timeline||[]).map(n=>[n.id,n]));
+  local.timeline.forEach(n=>{const r=m.get(n.id);if(!r||(n.editedAt||0)>(r.editedAt||0))m.set(n.id,n)});remote.timeline=[...m.values()].sort((a,b)=>a.t-b.t);return remote}
+
+/* ---- Fila do dia: retornos ordenados pelo horário ---- */
+let filaDay=today();
+const openLeads=()=>S.leads.filter(l=>!['support','lost'].includes(l.stage));
+const lateLead=l=>l.next&&(l.next<today()||(l.next===today()&&l.nextTime&&l.nextTime<nowHM()));
+function filaCount(){return openLeads().filter(l=>l.next&&l.next<=today()).length}
+function filaRow(l,late){const last=(l.timeline||[]).slice(-1)[0];
+  return `<div class="frow ${late?'flate':''}" onclick="openLead('${l.id}')"><div class="fh">${l.nextTime||'—'}${l.next!==filaDay?`<div class="small">${fmt(l.next)}</div>`:''}</div>
+  <div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(l.name)}</b><span class="tag" style="background:${stageColor(l.stage)}22;color:${stageColor(l.stage)}">${stageName(l.stage)}</span>${l.contact?`<span class="small" style="color:var(--muted)">👤 ${esc(l.contact)}</span>`:''}</div>
+  <div class="small" style="color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${last?'📝 '+esc(last.text):'Sem anotações'}</div></div>
+  ${avatar(l.who)}${l.phone?`<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="https://wa.me/${waNum(l.phone)}" onclick="event.stopPropagation()">💬</a>`:''}</div>`}
+function vFila(){const all=openLeads(),day=all.filter(l=>l.next===filaDay).sort((a,b)=>(a.nextTime||'99').localeCompare(b.nextTime||'99'));
+  const late=filaDay===today()?all.filter(l=>l.next&&l.next<today()).sort((a,b)=>(a.next+(a.nextTime||'')).localeCompare(b.next+(b.nextTime||''))):[];
+  const isT=filaDay===today(),lbl=isT?'Hoje':filaDay===addDays(1)?'Amanhã':new Date(filaDay+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+  const shift=n=>{const d=new Date(filaDay+'T12:00');d.setDate(d.getDate()+n);return iso(d)};
+  return `<div class="top"><h1>📞 Fila do dia</h1><div class="sp"></div><button class="btn ghost sm" onclick="filaDay='${shift(-1)}';render()">‹</button><b style="min-width:150px;text-align:center;text-transform:capitalize">${lbl}</b><button class="btn ghost sm" onclick="filaDay='${shift(1)}';render()">›</button>${isT?'':`<button class="btn ghost sm" onclick="filaDay=today();render()">Hoje</button>`}</div>
+  <div class="small" style="color:var(--muted);margin:-6px 0 12px">Os retornos marcados nas anotações dos leads aparecem aqui, em ordem de horário. Clique para abrir o histórico e registrar o contato.</div>
+  ${late.length?`<h2 style="font-size:14px;color:var(--bad);margin:4px 0 8px">⚠ Atrasados de dias anteriores (${late.length})</h2><div class="flist">${late.map(l=>filaRow(l,true)).join('')}</div>`:''}
+  <h2 style="font-size:14px;margin:14px 0 8px">${isT?'Retornos de hoje':'Retornos do dia'} (${day.length})</h2>
+  <div class="flist">${day.map(l=>filaRow(l,isT&&l.nextTime&&l.nextTime<nowHM())).join('')||'<div class="empty small">Nenhum retorno marcado para este dia.</div>'}</div>`}
+
 function render(){
   document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===view));
-  const V={leads:vLeads,vendas:vVendas,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
+  const V={leads:vLeads,vendas:vVendas,fila:vFila,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
   const banner=hasDemo()?`<div class="banner">🧪 <b>Modo demonstração:</b> leads, vendas e tráfego de exemplo. <button class="btn sm" onclick="clearDemo()">Limpar exemplos e começar de verdade</button></div>`:'';
   document.getElementById('app').innerHTML=banner+(V[view]||vPainel)();
   document.getElementById('bAberta').textContent=S.tasks.filter(t=>t.status!=='done').length;
@@ -783,6 +856,7 @@ function render(){
   if(q){q.oninput=e=>{filter.q=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)};fw.onchange=e=>{filter.who=e.target.value;render()};fc.onchange=e=>{filter.cat=e.target.value;render()}}
   bindIn('lq',lf,'q');bindSel('lw',lf,'who');bindSel('lo',lf,'origin');
   bindDnd();bindLeadDnd();
+  document.getElementById('bFila').textContent=filaCount();
   document.getElementById('bLeads').textContent=S.leads.filter(l=>!['support','lost'].includes(l.stage)).length;
 }
 // Rola o quadro sozinho quando o card arrastado chega perto da borda (colunas fora da tela)
@@ -802,7 +876,9 @@ function bindDnd(){
 document.querySelectorAll('.nav').forEach(n=>{n.innerHTML=n.innerHTML.replace(/^(\S+)\s/,'<span class="ic">$1</span> ')});
 document.querySelectorAll('.nav').forEach(n=>n.onclick=()=>{view=n.dataset.v;location.hash=view;render()});
 document.getElementById('meSel').onchange=e=>{S.me=e.target.value;save();render()};
-document.getElementById('mbg').onclick=e=>{if(e.target.id==='mbg')closeM()};
+/* fecha clicando fora só se o clique começou fora: selecionar texto num campo e soltar o mouse fora do modal não fecha mais */
+let mbgDown=false;document.getElementById('mbg').onmousedown=e=>{mbgDown=e.target.id==='mbg'};
+document.getElementById('mbg').onclick=e=>{if(e.target.id==='mbg'&&mbgDown)closeM();mbgDown=false};
 document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if(e.key==='Escape')closeM();if(typing)return;
   if(e.key==='n'){e.preventDefault();openTask()}if(e.key==='/'){const q=document.getElementById('q');if(q){e.preventDefault();q.focus()}}});
@@ -849,7 +925,7 @@ function applyRemote(p){
   if(p.eventType!=='DELETE'&&n.updated_by&&cloudUser&&n.updated_by===cloudUser.id&&t==='items')return;
   if(t==='items'){const k=n.kind||old.kind,id=n.id||old.id;if(!COLL.includes(k))return;S[k]=S[k]||[];const i=S[k].findIndex(x=>x.id===id);synced[k]=synced[k]||{};
     if(p.eventType==='DELETE'){if(i>=0)S[k].splice(i,1);delete synced[k][id]}
-    else{if(i>=0)S[k][i]=n.data;else k==='activity'?S[k].unshift(n.data):S[k].push(n.data);synced[k][id]=JSON.stringify(n.data)}}
+    else{if(i>=0)S[k][i]=k==='leads'?mergeTimeline(n.data,S[k][i]):n.data;else k==='activity'?S[k].unshift(n.data):S[k].push(n.data);synced[k][id]=JSON.stringify(n.data)}}
   else if(t==='settings'&&SETK.includes(n.key)){S[n.key]=n.data;syncedSet[n.key]=JSON.stringify(n.data)}
   localStorage.setItem(KEY,JSON.stringify(S));softRender()
 }
@@ -863,7 +939,7 @@ function ensureMember(){const em=cloudUser.email.toLowerCase();let m=S.members.f
 /* ---- Tela de login ---- */
 let authMode='in';
 function showAuth(msg,ok){const el=document.getElementById('auth');el.classList.add('on');
-  el.innerHTML=`<div class="abox"><div class="logo" style="color:#171717;margin-bottom:6px"><i>⚙</i><span>MOTORCLICK</span></div>
+  el.innerHTML=`<div class="abox"><div class="logo" style="color:#171717;margin-bottom:6px"><i>⚙<svg class="xhat" viewBox="0 0 40 32" aria-hidden="true"><path d="M5 25 C10 10 20 2 33 6 C30 12 31 18 34 23 Z" fill="#dc2626"/><path d="M14 9 C20 5 27 4 33 6 C31 9 31 11 31 13 C26 9 20 8 14 9Z" fill="#b91c1c" opacity=".55"/><rect x="2" y="22" width="34" height="8" rx="4" fill="#fff"/><circle cx="34" cy="6" r="4.5" fill="#fff"/></svg></i><span>MOTORCLICK</span><span class="lights" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></div>
   <div class="small" style="color:var(--muted);margin-bottom:14px">Central de Tarefas, Leads e Vendas</div>
   <div class="seg" style="margin-bottom:6px"><button class="${authMode==='in'?'on':''}" onclick="authMode='in';showAuth()">Entrar</button><button class="${authMode==='up'?'on':''}" onclick="authMode='up';showAuth()">Criar login</button></div>
   ${authMode==='up'?'<label>Seu nome</label><input id="a_name" autocomplete="name" placeholder="Ex.: Marcos">':''}
