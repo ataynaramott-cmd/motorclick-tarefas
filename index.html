@@ -93,7 +93,7 @@ h2{font-size:15px;font-weight:700;margin-bottom:12px}
 aside{overflow-y:auto}.nav{padding:8px 12px}
 .sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:#6b6b6b;padding:12px 12px 4px;font-weight:600}
 .seg{display:flex;background:#e5e5e5;border-radius:10px;padding:3px}.seg button{padding:6px 14px;border-radius:8px;font-weight:600;color:#525252}.seg button.on{background:#fff;color:var(--fg);box-shadow:0 1px 3px #0002}
-.board6{display:grid;grid-template-columns:repeat(6,minmax(190px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}
+.board6{display:grid;grid-template-columns:repeat(7,minmax(180px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}
 .col .sum{font-size:11.5px;color:var(--muted);padding:0 6px 8px;margin-top:-6px}
 .grp{margin-bottom:18px}.gh{display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:6px;user-select:none}.gh em{font-style:normal;color:var(--muted);font-size:12px}
 .tbl{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
@@ -186,7 +186,7 @@ input,select,textarea{font-size:16px}
 <script>
 const KEY='motorclick-tarefas-v1';
 const COLS=[['todo','A fazer','#94a3b8'],['doing','Em andamento','#2a85ff'],['review','Aguardando aprovação','#f59e0b'],['done','Concluído','#16a34a']];
-const STAGES=[['new','Novo lead','#94a3b8'],['contact','Contatado','#0ea5e9'],['trial','Teste grátis','#8b5cf6'],['proposal','Proposta','#f59e0b'],['won','Fechado','#16a34a'],['lost','Perdido','#ef4444']];
+const STAGES=[['new','Novo lead','#94a3b8'],['contact','Contatado','#0ea5e9'],['meeting','Reunião agendada','#ec4899'],['trial','Teste grátis','#8b5cf6'],['proposal','Proposta','#f59e0b'],['support','Suporte (fechado)','#16a34a'],['lost','Perdido','#ef4444']];
 const ORIGINS=['Meta Ads','Google Ads','Indicação','Orgânico','WhatsApp','Outbound'];
 const PLANS={basico:['Básico',119.9],prof:['Profissional',219.9],pro:['Pro (sob consulta)',0]};
 const CATS={Tráfego:'#2a85ff',Criativo:'#8b5cf6',Site:'#0ea5e9',Tracking:'#14b8a6',Vendas:'#f97316',Atendimento:'#ec4899'};
@@ -200,7 +200,7 @@ const today=()=>iso(new Date());
 function seed(){
   const L=(name,contact,origin,plan,stage,hrs,nextD,val)=>({id:uid(),name,contact,phone:'',origin,plan,value:val||PLANS[plan][1],who:stage==='new'?'m2':'m2',stage,reach:stage==='lost'?2:stageIdx(stage),next:addDays(nextD),notes:'',created:Date.now()-hrs*36e5,lastTouch:Date.now()-hrs*36e5,demo:true,attempts:stage==='new'?0:Math.min(5,stageIdx(stage)+1),lostReason:stage==='lost'?'Achou caro':'',lostAt:stage==='lost'?Date.now()-hrs*36e5:undefined});
   const T=(title,cat,pri,due,status,who,subs=[],desc='')=>({id:uid(),title,cat,pri,due,status,who,desc,subs:subs.map(t=>({id:uid(),t,d:false})),comments:[],created:Date.now(),doneAt:null});
-  return {
+  return {funnelV2:true,
     members:[{id:'m1',name:'Marketing',color:'#2a85ff'},{id:'m2',name:'Comercial MotorClick',color:'#f97316'},{id:'m3',name:'Suporte MotorClick',color:'#14b8a6'},{id:'m4',name:'Dev (CodeON)',color:'#8b5cf6'}],
     me:'m1',
     tasks:[
@@ -235,7 +235,7 @@ function seed(){
       L('Oficina do Zé (exemplo)','José','Google Ads','basico','contact',5,1),
       L('Mecânica Rápida (exemplo)','Marcos','Indicação','prof','trial',70,2),
       L('Premium Motors (exemplo)','Fernanda','Meta Ads','pro','proposal',120,-1,450),
-      L('Funilaria Central (exemplo)','Paulo','Orgânico','prof','won',240,0),
+      L('Funilaria Central (exemplo)','Paulo','Orgânico','prof','support',240,0),
       L('Auto Peças e Serviços (exemplo)','Luciana','Meta Ads','basico','lost',300,0)
     ],
     sales:[
@@ -252,6 +252,8 @@ S.leads=S.leads||[];S.sales=S.sales||[];S.traffic=S.traffic||[];S.salesGoal=S.sa
 /* Motivos de perda padronizados (configuráveis em Leads › Perdas › Configurar motivos) */
 const LOSS_DEFAULT=['Não é oficina','Achou caro','Não responde','Já usa outro sistema','Sem interesse no momento','Prefere papel ou planilha','Oficina muito pequena','Vai pensar / adiou a decisão','Número errado ou inválido','Outro'];
 if(!S.lossReasons)S.lossReasons=LOSS_DEFAULT.map(n=>({id:uid(),name:n,active:true}));
+/* v2 do funil: etapa Reunião agendada entra no índice 2 e Fechado vira Suporte */
+if(!S.funnelV2){S.leads.forEach(l=>{if(l.stage==='won')l.stage='support';if((l.reach||0)>=2)l.reach=(l.reach||0)+1});S.funnelV2=true}
 S.leads.forEach(l=>{if(l.attempts==null)l.attempts=0;if(l.stage!=='lost')return;if(!l.lostAt)l.lostAt=l.lastTouch||l.created||Date.now();
   if(!l.lostReasonId&&l.lostReason){const r=S.lossReasons.find(x=>x.name.toLowerCase()===String(l.lostReason).trim().toLowerCase());if(r)l.lostReasonId=r.id}});
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
@@ -364,12 +366,13 @@ function bindSel(id,obj,key){const el=document.getElementById(id);if(el)el.oncha
 const hasDemo=()=>[...S.leads,...S.sales,...S.traffic].some(x=>x.demo);
 function clearDemo(){if(!confirm('Apagar todos os leads, vendas e dados de tráfego de exemplo? (Suas tarefas não são afetadas)'))return;
   S.leads=S.leads.filter(x=>!x.demo);S.sales=S.sales.filter(x=>!x.demo);S.traffic=S.traffic.filter(x=>!x.demo);save();render();toast('Dados de exemplo removidos. Agora é tudo de verdade!')}
-function leadAlert(l){if(['won','lost'].includes(l.stage))return '';
+function leadAlert(l){if(['support','lost'].includes(l.stage))return '';
   if(l.stage==='new'&&hoursSince(l.created)>=24)return 'Sem contato há '+hoursSince(l.created)+'h';
   if(l.next&&l.next<today())return 'Ação atrasada ('+fmt(l.next)+')';return ''}
 function visLeads(){const q=lf.q.toLowerCase();return S.leads.filter(l=>(!q||(l.name+l.contact+l.phone).toLowerCase().includes(q))&&(!lf.who||l.who===lf.who)&&(!lf.origin||l.origin===lf.origin))}
 
 function moveLead(id,st,opt){
+  if(st==='won')st='support';
   const l=S.leads.find(x=>x.id===id);if(!l||l.stage===st){render();return}
   if(st==='lost'&&!(opt&&opt.reasonId)){openLoss(id);render();return}
   if(st==='lost'){const rs=S.lossReasons.find(r=>r.id===opt.reasonId);l.lostReasonId=opt.reasonId;l.lostReason=rs?rs.name:'';l.lostNote=opt.note||'';l.lostAt=Date.now()}
@@ -379,9 +382,10 @@ function moveLead(id,st,opt){
   log(st==='lost'?`marcou o lead “${l.name}” como Perdido (${l.lostReason})`:`moveu o lead “${l.name}” para ${stageName(st)}`);
   const mk=(title,days,cat,who)=>S.tasks.push({id:uid(),title,desc:'⚡ Criada automaticamente pelo funil de leads.',cat:cat||'Atendimento',pri:'alta',due:addDays(days),status:'todo',who:who||l.who,subs:[],comments:[],created:Date.now(),doneAt:null});
   if(st==='trial'){mk(`Acompanhar teste grátis — ${l.name}`,2);mk(`Conversar sobre planos (dia 6 do teste) — ${l.name}`,6);toast('⚡ 2 tarefas criadas automaticamente para o teste grátis')}
-  if(st==='won'&&!S.sales.some(s=>s.leadId===l.id)){
+  if(st==='meeting'){mk(`Reunião com ${l.name}`+(l.next?` (${fmt(l.next)})`:''),l.next&&l.next>=today()?Math.round((new Date(l.next)-new Date(today()))/864e5):0,'Vendas');toast('📅 Tarefa da reunião criada')}
+  if(st==='support'&&!S.sales.some(s=>s.leadId===l.id)){
     S.sales.push({id:uid(),leadId:l.id,client:l.name,plan:l.plan,value:l.value,date:today(),who:l.who,origin:l.origin,status:'active'});
-    mk(`Onboarding — ${l.name}`,1,'Atendimento','m3');gain(50,'VENDA FECHADA! 🎉');confetti();log(`fechou a venda de “${l.name}” (${brl(l.value)}/mês)`)}
+    mk(`Onboarding — ${l.name}`,1,'Atendimento','m3');gain(50,'VENDA FECHADA! 🎉');confetti();log(`fechou a venda de “${l.name}” (${brl(l.value)}/mês) e enviou para Suporte`);toast('✅ Fechado! Cliente foi para Suporte')}
   save();render();
 }
 function stageIdx(k){return STAGES.findIndex(s=>s[0]===k)}
@@ -475,7 +479,7 @@ function lcard(l){
   ${l.contact?`<div class="small" style="color:var(--muted);margin-top:6px">👤 ${esc(l.contact)}</div>`:''}
   <div style="margin-top:6px">${stars(l)}</div>${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:4px">✖ ${esc(l.lostReason)}</div>`:''}
   ${al?`<div class="late small" style="margin-top:6px">⚠ ${al}</div>`:(l.next?`<div class="small" style="color:var(--muted);margin-top:6px">⏭ Próxima ação: ${fmt(l.next)}</div>`:'')}
-  ${l.phone?`<a class="btn sm ghost" style="margin-top:8px;display:inline-block;text-decoration:none" href="https://wa.me/${waNum(l.phone)}" target="_blank" onclick="event.stopPropagation()">💬 WhatsApp</a>`:''}<select class="mv" onclick="event.stopPropagation()" onchange="moveLead('${l.id}',this.value)">${STAGES.map(o=>`<option value="${o[0]}" ${l.stage===o[0]?'selected':''}>Mover: ${o[1]}</option>`).join('')}</select></div>`;
+  ${l.stage==='meeting'?`<button class="btn sm" style="margin-top:8px;background:#16a34a" onclick="event.stopPropagation();moveLead('${l.id}','support')">✅ Fechou na reunião</button> `:''}${l.phone?`<a class="btn sm ghost" style="margin-top:8px;display:inline-block;text-decoration:none" href="https://wa.me/${waNum(l.phone)}" target="_blank" onclick="event.stopPropagation()">💬 WhatsApp</a>`:''}<select class="mv" onclick="event.stopPropagation()" onchange="moveLead('${l.id}',this.value)">${STAGES.map(o=>`<option value="${o[0]}" ${l.stage===o[0]?'selected':''}>Mover: ${o[1]}</option>`).join('')}</select></div>`;
 }
 function vLeads(){
   const v=visLeads();
@@ -596,7 +600,7 @@ function addTraffic(){const g=i=>document.getElementById(i).value;const spend=pa
 
 /* ---- Painel comercial ---- */
 function commercial(){
-  const open=S.leads.filter(l=>!['won','lost'].includes(l.stage)),pipe=open.reduce((a,l)=>a+ +l.value,0),m=today().slice(0,7),wonM=S.sales.filter(s=>s.date.startsWith(m));
+  const open=S.leads.filter(l=>!['support','lost'].includes(l.stage)),pipe=open.reduce((a,l)=>a+ +l.value,0),m=today().slice(0,7),wonM=S.sales.filter(s=>s.date.startsWith(m));
   const att=S.leads.filter(l=>leadAlert(l)).slice(0,5);
   return `<div class="kpis"><div class="card kpi"><span>Leads em aberto</span><b>${open.length}</b></div><div class="card kpi"><span>Pipeline (por mês)</span><b style="font-size:24px">${brl(pipe)}</b></div><div class="card kpi"><span>Vendas no mês</span><b>${wonM.length}</b></div><div class="card kpi hl"><span>MRR ativo</span><b style="font-size:24px">${brl(mrrNow())}</b></div></div>
   ${att.length?`<div class="card alert" style="margin-bottom:14px"><h2>🚨 Leads pedindo atenção</h2>${att.map(l=>`<div style="display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #fee2e2;cursor:pointer" onclick="openLead('${l.id}')"><b style="flex:1">${esc(l.name)}</b><span class="tag">${stageName(l.stage)}</span><span class="late small">${leadAlert(l)}</span>${avatar(l.who)}</div>`).join('')}</div>`:''}`;
@@ -624,13 +628,13 @@ function vLista(){
 /* ---- Metas & Funil ---- */
 function vMetas(){
   const L=S.leads,reach=n=>L.filter(l=>(l.reach||0)>=n).length;
-  const steps=[['Leads',L.length],['Contatados',reach(1)],['Teste grátis',reach(2)],['Proposta',reach(3)],['Fechados',reach(4)]],mx=Math.max(1,steps[0][1]);
+  const steps=[['Leads',L.length],['Contatados',reach(1)],['Reunião',reach(2)],['Teste grátis',reach(3)],['Proposta',reach(4)],['Fechados',reach(5)]],mx=Math.max(1,steps[0][1]);
   const act=S.sales.filter(s=>s.status==='active'),mrr=mrrNow();
   return `<div class="top"><h1>Metas & Funil</h1></div><div class="grid2">
   <div class="card"><h2>Metas da semana</h2>${S.goals.map(g=>{const p=Math.min(100,Math.round(g.cur/g.tar*100)||0);return `<div class="goal"><div class="t"><span>${esc(g.name)}</span><span>${g.cur}/${g.tar}</span></div><div class="prog"><div style="width:${p}%"></div></div><div style="margin-top:8px;display:flex;gap:6px"><button class="btn sm ghost" onclick="goal('${g.id}',-1)">−1</button><button class="btn sm" onclick="goal('${g.id}',1)">+1</button><button class="btn sm ghost" onclick="goal('${g.id}',5)">+5</button></div></div>`}).join('')}<button class="btn ghost sm" onclick="newGoal()">+ Nova meta</button></div>
   <div class="card"><h2>Funil comercial <span class="small" style="color:var(--muted);font-weight:400">(automático pelos Leads)</span></h2>
   ${steps.map(([n,v],i)=>`<div class="fbar"><span>${n}</span><div style="width:${Math.max(10,v/mx*70)}%">${v}</div><small>${i?(steps[i-1][1]?Math.round(v/steps[i-1][1]*100)+'%':'—'):''}</small></div>`).join('')}
-  <div class="kpis" style="margin:16px 0 0"><div class="card kpi"><span>Lead → Cliente</span><b>${L.length?Math.round(reach(4)/L.length*100)+'%':'—'}</b></div><div class="card kpi hl"><span>MRR ativo</span><b style="font-size:22px">${brl(mrr)}</b></div></div></div></div>`;
+  <div class="kpis" style="margin:16px 0 0"><div class="card kpi"><span>Lead → Cliente</span><b>${L.length?Math.round(reach(5)/L.length*100)+'%':'—'}</b></div><div class="card kpi hl"><span>MRR ativo</span><b style="font-size:22px">${brl(mrr)}</b></div></div></div></div>`;
 }
 
 /* modal */
@@ -681,7 +685,7 @@ function render(){
   if(q){q.oninput=e=>{filter.q=e.target.value;const p=e.target.selectionStart;render();const n=document.getElementById('q');n.focus();n.setSelectionRange(p,p)};fw.onchange=e=>{filter.who=e.target.value;render()};fc.onchange=e=>{filter.cat=e.target.value;render()}}
   bindIn('lq',lf,'q');bindSel('lw',lf,'who');bindSel('lo',lf,'origin');
   bindDnd();bindLeadDnd();
-  document.getElementById('bLeads').textContent=S.leads.filter(l=>!['won','lost'].includes(l.stage)).length;
+  document.getElementById('bLeads').textContent=S.leads.filter(l=>!['support','lost'].includes(l.stage)).length;
 }
 // Rola o quadro sozinho quando o card arrastado chega perto da borda (colunas fora da tela)
 let esOn=false;function edgeScroll(){if(esOn)return;esOn=true;
