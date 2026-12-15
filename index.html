@@ -107,6 +107,11 @@ aside{overflow-y:auto}.nav{padding:8px 12px}
 .tbl select.pill{color:#fff;font-weight:600;border-radius:99px;padding:4px 12px;appearance:none;text-align:center;cursor:pointer;border:0}
 .tbl select.pill option{color:#171717;background:#fff}
 .qa{width:100%;border:0!important;box-shadow:none!important;background:transparent!important;color:var(--muted)}
+.stars{display:inline-flex;gap:1px;white-space:nowrap}.stars button{font-size:17px;line-height:1;padding:1px;color:#d4d4d4;transition:transform .1s}.stars button.on{color:#f59e0b}.stars button:hover{transform:scale(1.2)}.stars em{font-style:normal;font-size:11px;color:var(--muted);margin-left:4px;align-self:center}
+.reasons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.reasons label{display:flex!important;align-items:center;gap:8px;margin:0!important;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;font-weight:500!important;color:var(--fg)!important;font-size:13px!important}.reasons label:has(input:checked){border-color:var(--bad);background:#fef2f2}.reasons input{width:auto!important}
+.rk{display:grid;grid-template-columns:28px 1fr 60px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f0f0}.rk:last-child{border-bottom:0}.rk .n{font-weight:800;color:var(--muted);text-align:center}.rk .b{height:10px;background:#fee2e2;border-radius:9px;overflow:hidden;margin-top:6px}.rk .b>div{height:100%;background:var(--bad);border-radius:9px}.rk .q{text-align:right;font-weight:700}
+.rsrow{display:flex;gap:8px;align-items:center;margin-top:8px}.rsrow input[type=text]{flex:1}
+.wipe{display:grid;gap:8px;margin-top:12px}.wipe label{display:flex!important;align-items:center;gap:10px;margin:0!important;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:500!important;color:var(--fg)!important;font-size:13px!important}.wipe input[type=checkbox]{width:auto!important}.wipe b{margin-left:auto}
 .banner{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:12px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fbar{display:flex;align-items:center;gap:10px;margin:8px 0}.fbar span{width:100px;font-size:12.5px;color:var(--muted)}.fbar div{background:linear-gradient(90deg,var(--primary),var(--accent));color:#fff;font-weight:700;padding:6px 10px;border-radius:8px;min-width:34px;transition:width .5s;font-size:12.5px}.fbar small{color:var(--muted)}
 .alert{background:#fff7f7;border-color:#fecaca}
@@ -141,6 +146,7 @@ input,select,textarea{font-size:16px}
 .pbar{height:100px}.fbar span{width:78px}.appr{flex-wrap:wrap}
 .btn{padding:10px 14px}.chk{width:24px;height:24px}
 .banner{font-size:13px}
+.reasons{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -167,6 +173,7 @@ input,select,textarea{font-size:16px}
     <div class="bar"><div id="xpbar" style="width:0"></div></div>
     <div class="small" style="margin-top:6px" id="xptxt"></div>
     <div style="display:flex;gap:6px;margin-top:10px"><button class="btn sm ghost" id="exp" style="flex:1">Exportar</button><button class="btn sm ghost" id="imp" style="flex:1">Importar</button></div>
+    <button class="btn sm ghost" style="width:100%;margin-top:6px;color:var(--bad)" onclick="openWipe()">🧹 Zerar dados comerciais</button>
   </div>
 </aside>
 <main id="app"></main>
@@ -191,7 +198,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const today=()=>iso(new Date());
 
 function seed(){
-  const L=(name,contact,origin,plan,stage,hrs,nextD,val)=>({id:uid(),name,contact,phone:'',origin,plan,value:val||PLANS[plan][1],who:stage==='new'?'m2':'m2',stage,reach:stage==='lost'?2:stageIdx(stage),next:addDays(nextD),notes:'',created:Date.now()-hrs*36e5,lastTouch:Date.now()-hrs*36e5,demo:true,lostReason:stage==='lost'?'Preço':''});
+  const L=(name,contact,origin,plan,stage,hrs,nextD,val)=>({id:uid(),name,contact,phone:'',origin,plan,value:val||PLANS[plan][1],who:stage==='new'?'m2':'m2',stage,reach:stage==='lost'?2:stageIdx(stage),next:addDays(nextD),notes:'',created:Date.now()-hrs*36e5,lastTouch:Date.now()-hrs*36e5,demo:true,attempts:stage==='new'?0:Math.min(5,stageIdx(stage)+1),lostReason:stage==='lost'?'Achou caro':'',lostAt:stage==='lost'?Date.now()-hrs*36e5:undefined});
   const T=(title,cat,pri,due,status,who,subs=[],desc='')=>({id:uid(),title,cat,pri,due,status,who,desc,subs:subs.map(t=>({id:uid(),t,d:false})),comments:[],created:Date.now(),doneAt:null});
   return {
     members:[{id:'m1',name:'Marketing',color:'#2a85ff'},{id:'m2',name:'Comercial MotorClick',color:'#f97316'},{id:'m3',name:'Suporte MotorClick',color:'#14b8a6'},{id:'m4',name:'Dev (CodeON)',color:'#8b5cf6'}],
@@ -242,6 +249,11 @@ function seed(){
 }
 let S=JSON.parse(localStorage.getItem(KEY)||'null')||seed();
 S.leads=S.leads||[];S.sales=S.sales||[];S.traffic=S.traffic||[];S.salesGoal=S.salesGoal||10;
+/* Motivos de perda padronizados (configuráveis em Leads › Perdas › Configurar motivos) */
+const LOSS_DEFAULT=['Não é oficina','Achou caro','Não responde','Já usa outro sistema','Sem interesse no momento','Prefere papel ou planilha','Oficina muito pequena','Vai pensar / adiou a decisão','Número errado ou inválido','Outro'];
+if(!S.lossReasons)S.lossReasons=LOSS_DEFAULT.map(n=>({id:uid(),name:n,active:true}));
+S.leads.forEach(l=>{if(l.attempts==null)l.attempts=0;if(l.stage!=='lost')return;if(!l.lostAt)l.lostAt=l.lastTouch||l.created||Date.now();
+  if(!l.lostReasonId&&l.lostReason){const r=S.lossReasons.find(x=>x.name.toLowerCase()===String(l.lostReason).trim().toLowerCase());if(r)l.lostReasonId=r.id}});
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 let view=location.hash.slice(1)||'painel';
 let filter={q:'',who:'',cat:''};
@@ -357,12 +369,14 @@ function leadAlert(l){if(['won','lost'].includes(l.stage))return '';
   if(l.next&&l.next<today())return 'Ação atrasada ('+fmt(l.next)+')';return ''}
 function visLeads(){const q=lf.q.toLowerCase();return S.leads.filter(l=>(!q||(l.name+l.contact+l.phone).toLowerCase().includes(q))&&(!lf.who||l.who===lf.who)&&(!lf.origin||l.origin===lf.origin))}
 
-function moveLead(id,st){
+function moveLead(id,st,opt){
   const l=S.leads.find(x=>x.id===id);if(!l||l.stage===st){render();return}
-  if(st==='lost'){const r=prompt('Motivo da perda? (ex.: preço, sem retorno, já usa outro sistema)');if(r===null){render();return}l.lostReason=r}
+  if(st==='lost'&&!(opt&&opt.reasonId)){openLoss(id);render();return}
+  if(st==='lost'){const rs=S.lossReasons.find(r=>r.id===opt.reasonId);l.lostReasonId=opt.reasonId;l.lostReason=rs?rs.name:'';l.lostNote=opt.note||'';l.lostAt=Date.now()}
+  else if(l.stage==='lost'){delete l.lostReasonId;l.lostReason='';l.lostNote='';delete l.lostAt}
   l.stage=st;l.lastTouch=Date.now();
   if(st!=='lost'&&stageIdx(st)>(l.reach||0))l.reach=stageIdx(st);
-  log(`moveu o lead “${l.name}” para ${stageName(st)}`);
+  log(st==='lost'?`marcou o lead “${l.name}” como Perdido (${l.lostReason})`:`moveu o lead “${l.name}” para ${stageName(st)}`);
   const mk=(title,days,cat,who)=>S.tasks.push({id:uid(),title,desc:'⚡ Criada automaticamente pelo funil de leads.',cat:cat||'Atendimento',pri:'alta',due:addDays(days),status:'todo',who:who||l.who,subs:[],comments:[],created:Date.now(),doneAt:null});
   if(st==='trial'){mk(`Acompanhar teste grátis — ${l.name}`,2);mk(`Conversar sobre planos (dia 6 do teste) — ${l.name}`,6);toast('⚡ 2 tarefas criadas automaticamente para o teste grátis')}
   if(st==='won'&&!S.sales.some(s=>s.leadId===l.id)){
@@ -372,27 +386,111 @@ function moveLead(id,st){
 }
 function stageIdx(k){return STAGES.findIndex(s=>s[0]===k)}
 
+/* ---- Perdido: motivo obrigatório ---- */
+function openLoss(id){
+  const l=S.leads.find(x=>x.id===id);if(!l)return;const act=S.lossReasons.filter(r=>r.active);
+  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Por que “${esc(l.name)}” foi perdido?</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
+  <div class="small" style="color:var(--muted);margin-top:6px">Escolha o motivo principal. Ele entra no relatório de perdas.</div>
+  <div class="reasons">${act.map(r=>`<label><input type="radio" name="lr" value="${r.id}">${esc(r.name)}</label>`).join('')}</div>
+  <label>Detalhe (opcional)</label><input id="lr_note" maxlength="200" placeholder="Ex.: usa o sistema X, achou caro o plano Profissional">
+  <div id="lr_err" class="late small" style="margin-top:8px;display:none">Escolha um motivo para marcar como Perdido.</div>
+  <div style="display:flex;gap:8px;margin-top:18px"><button class="btn ghost sm" onclick="openReasons()">⚙ Configurar motivos</button><div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" style="background:var(--bad)" onclick="confirmLoss('${id}')">Marcar como Perdido</button></div>`;
+  document.getElementById('mbg').classList.add('on');
+}
+function confirmLoss(id){
+  const r=document.querySelector('input[name=lr]:checked');if(!r){document.getElementById('lr_err').style.display='block';return}
+  const note=document.getElementById('lr_note').value.trim();closeM();moveLead(id,'lost',{reasonId:r.value,note});toast('Lead marcado como Perdido');
+}
+/* ---- Configurar motivos de perda ---- */
+function openReasons(){
+  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Motivos de perda</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
+  <div class="small" style="color:var(--muted);margin-top:6px">Renomeie, desative ou crie motivos. Motivos desativados somem da escolha, mas continuam no histórico do relatório.</div>
+  <div id="rs_list">${S.lossReasons.map(r=>`<div class="rsrow" data-id="${r.id}"><input type="checkbox" ${r.active?'checked':''} title="Ativo"><input type="text" value="${esc(r.name)}" maxlength="60"></div>`).join('')}</div>
+  <button class="btn ghost sm" style="margin-top:10px" onclick="addReasonRow()">+ Novo motivo</button>
+  <div style="display:flex;gap:8px;margin-top:18px"><div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveReasons()">Salvar motivos</button></div>`;
+  document.getElementById('mbg').classList.add('on');
+}
+function addReasonRow(){const d=document.createElement('div');d.className='rsrow';d.dataset.id=uid();d.innerHTML='<input type="checkbox" checked title="Ativo"><input type="text" maxlength="60" placeholder="Nome do motivo">';document.getElementById('rs_list').appendChild(d);d.querySelector('[type=text]').focus()}
+function saveReasons(){
+  const rows=[...document.querySelectorAll('#rs_list .rsrow')].map(r=>({id:r.dataset.id,name:r.querySelector('[type=text]').value.trim(),active:r.querySelector('[type=checkbox]').checked})).filter(r=>r.name);
+  if(!rows.some(r=>r.active)){toast('Deixe pelo menos um motivo ativo');return}
+  S.lossReasons=rows;S.leads.forEach(l=>{const r=rows.find(x=>x.id===l.lostReasonId);if(r)l.lostReason=r.name});
+  log('atualizou os motivos de perda');save();closeM();render();toast('Motivos salvos');
+}
+/* ---- Tentativas de contato (estrelas 1 a 5) ---- */
+function stars(l){const n=l.attempts||0;
+  return `<span class="stars" data-l="${l.id}" title="Tentativas de contato: ${n} de 5" onclick="event.stopPropagation()" ondragstart="event.preventDefault()">${[1,2,3,4,5].map(i=>`<button type="button" class="${i<=n?'on':''}" aria-label="${i} tentativa${i>1?'s':''}" onclick="event.stopPropagation();setAttempts('${l.id}',${i})">★</button>`).join('')}<em>${n}/5</em></span>`}
+function setAttempts(id,i){const l=S.leads.find(x=>x.id===id);if(!l)return;
+  const n=(l.attempts||0)===i?i-1:i;  // clicar de novo na última estrela desfaz
+  if(n>(l.attempts||0)){l.lastTouch=Date.now();log(`registrou a ${n}ª tentativa de contato com “${l.name}”`)}
+  l.attempts=n;save();render();
+  document.querySelectorAll(`#modal .stars[data-l="${id}"]`).forEach(e=>e.outerHTML=stars(l));
+}
+/* ---- Relatório de perdas ---- */
+let lossF={p:'30'};
+function lossRange(){const p=lossF.p,d=new Date();
+  if(p==='mes')return[new Date(d.getFullYear(),d.getMonth(),1).getTime(),Infinity];
+  if(p==='mesant')return[new Date(d.getFullYear(),d.getMonth()-1,1).getTime(),new Date(d.getFullYear(),d.getMonth(),1).getTime()];
+  if(p==='tudo')return[0,Infinity];return[Date.now()-(+p)*864e5,Infinity]}
+function vPerdas(tb){
+  const [a,b]=lossRange(),lost=visLeads().filter(l=>l.stage==='lost'&&l.lostAt>=a&&l.lostAt<b).sort((x,y)=>y.lostAt-x.lostAt);
+  const byId={};lost.forEach(l=>{const k=l.lostReasonId&&S.lossReasons.some(r=>r.id===l.lostReasonId)?l.lostReasonId:'_sem';(byId[k]=byId[k]||[]).push(l)});
+  const rk=Object.entries(byId).map(([k,ls])=>({name:k==='_sem'?'Sem motivo padronizado':(S.lossReasons.find(r=>r.id===k)||{}).name,n:ls.length,v:ls.reduce((s,l)=>s+ +l.value,0)})).sort((x,y)=>y.n-x.n||y.v-x.v);
+  const tot=lost.length,mx=Math.max(1,...rk.map(r=>r.n));
+  const per=[['7','7 dias'],['30','30 dias'],['90','90 dias'],['mes','Este mês'],['mesant','Mês passado'],['tudo','Tudo']];
+  return tb+`<div class="top" style="margin-top:-6px"><div class="seg">${per.map(([k,n])=>`<button class="${lossF.p===k?'on':''}" onclick="lossF.p='${k}';render()">${n}</button>`).join('')}</div><div class="sp"></div><button class="btn ghost sm" onclick="openReasons()">⚙ Configurar motivos</button></div>
+  <div class="kpis"><div class="card kpi"><div class="small" style="color:var(--muted)">Leads perdidos</div><b style="font-size:28px">${tot}</b></div>
+  <div class="card kpi"><div class="small" style="color:var(--muted)">Principal motivo</div><b style="font-size:20px">${rk[0]?esc(rk[0].name):'—'}</b><div class="small" style="color:var(--muted)">${rk[0]?Math.round(rk[0].n/tot*100)+'% das perdas':''}</div></div>
+  <div class="card kpi"><div class="small" style="color:var(--muted)">MRR que deixou de entrar</div><b style="font-size:24px">${brl(lost.reduce((s,l)=>s+ +l.value,0))}</b></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+  <div class="card"><h2 style="font-size:15px;margin-bottom:6px">Ranking de motivos</h2>${rk.map((r,i)=>`<div class="rk"><span class="n">${i+1}º</span><div><div style="display:flex;justify-content:space-between"><span>${esc(r.name)}</span><span class="small" style="color:var(--muted)">${Math.round(r.n/tot*100)}% · ${brl(r.v)}/mês</span></div><div class="b"><div style="width:${r.n/mx*100}%"></div></div></div><span class="q">${r.n}</span></div>`).join('')||'<div class="empty small">Nenhum lead perdido neste período.</div>'}</div>
+  <div class="card"><h2 style="font-size:15px;margin-bottom:6px">Perdidos no período</h2>${lost.slice(0,50).map(l=>`<div class="rk" style="grid-template-columns:1fr auto;cursor:pointer" onclick="openLead('${l.id}')"><div><b>${esc(l.name)}</b><div class="small" style="color:var(--muted)">${esc(l.lostReason||'—')}${l.lostNote?' · '+esc(l.lostNote):''}</div></div><div class="small" style="color:var(--muted);text-align:right">${new Date(l.lostAt).toLocaleDateString('pt-BR')}<br>${'★'.repeat(l.attempts||0)}${'☆'.repeat(5-(l.attempts||0))}</div></div>`).join('')||'<div class="empty small">—</div>'}</div></div>`;
+}
+/* ---- Zerar dados comerciais (início da operação real) ---- */
+const isAutoTask=t=>(t.desc||'').includes('Criada automaticamente pelo funil');
+function openWipe(){
+  const it=[['leads','Leads (todas as etapas do funil, tentativas e motivos de perda)',S.leads.length],['sales','Vendas registradas',S.sales.length],['traffic','Lançamentos de tráfego',S.traffic.length],['auto','Tarefas criadas automaticamente pelo funil',S.tasks.filter(isAutoTask).length],['activity','Histórico de atividades (feed do painel)',S.activity.length]];
+  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">🧹 Zerar dados comerciais</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
+  <div class="small" style="color:var(--muted);margin-top:6px">Isto apaga os dados marcados <b>neste navegador</b>. Antes de apagar, um backup completo (.json) é baixado automaticamente: dá para voltar com o botão Importar.</div>
+  <div class="wipe">${it.map(([k,n,c])=>`<label><input type="checkbox" data-k="${k}" checked>${n}<b>${c}</b></label>`).join('')}</div>
+  <div class="small" style="color:var(--muted);margin-top:10px">Não são apagados: equipe, tarefas criadas por vocês, aprovações, metas, rotina, XP e os motivos de perda configurados.</div>
+  <label>Para confirmar, digite ZERAR</label><input id="w_ok" autocomplete="off" placeholder="ZERAR">
+  <div style="display:flex;gap:8px;margin-top:18px"><div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" style="background:var(--bad)" onclick="doWipe()">Fazer backup e zerar</button></div>`;
+  document.getElementById('mbg').classList.add('on');setTimeout(()=>document.getElementById('w_ok').focus(),50);
+}
+function backupNow(tag){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='motorclick-tarefas-backup-'+(tag?tag+'-':'')+today()+'.json';a.click()}
+function doWipe(){
+  if(document.getElementById('w_ok').value.trim().toUpperCase()!=='ZERAR'){document.getElementById('w_ok').focus();toast('Digite ZERAR para confirmar');return}
+  const k=new Set([...document.querySelectorAll('.wipe input:checked')].map(i=>i.dataset.k));if(!k.size){toast('Nada marcado');return}
+  backupNow('antes-de-zerar');
+  if(k.has('leads'))S.leads=[];if(k.has('sales'))S.sales=[];if(k.has('traffic'))S.traffic=[];
+  if(k.has('auto'))S.tasks=S.tasks.filter(t=>!isAutoTask(t));if(k.has('activity'))S.activity=[];
+  log('zerou os dados comerciais para iniciar a operação');save();closeM();render();toast('Pronto! Base comercial zerada. Backup baixado.');
+}
+
 function lcard(l){
   const al=leadAlert(l);
   return `<div class="task lcard" draggable="true" data-id="${l.id}" style="--c:${stageColor(l.stage)}" onclick="openLead('${l.id}')">
   <h4>${esc(l.name)}</h4><div class="meta"><span class="tag">${esc(l.origin)}</span><b style="color:var(--fg)">${brl(l.value)}</b><span style="flex:1"></span>${avatar(l.who)}</div>
   ${l.contact?`<div class="small" style="color:var(--muted);margin-top:6px">👤 ${esc(l.contact)}</div>`:''}
+  <div style="margin-top:6px">${stars(l)}</div>${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:4px">✖ ${esc(l.lostReason)}</div>`:''}
   ${al?`<div class="late small" style="margin-top:6px">⚠ ${al}</div>`:(l.next?`<div class="small" style="color:var(--muted);margin-top:6px">⏭ Próxima ação: ${fmt(l.next)}</div>`:'')}
   ${l.phone?`<a class="btn sm ghost" style="margin-top:8px;display:inline-block;text-decoration:none" href="https://wa.me/${waNum(l.phone)}" target="_blank" onclick="event.stopPropagation()">💬 WhatsApp</a>`:''}<select class="mv" onclick="event.stopPropagation()" onchange="moveLead('${l.id}',this.value)">${STAGES.map(o=>`<option value="${o[0]}" ${l.stage===o[0]?'selected':''}>Mover: ${o[1]}</option>`).join('')}</select></div>`;
 }
 function vLeads(){
   const v=visLeads();
   const tb=`<div class="top"><h1>Leads</h1><div class="sp"></div>
-  <div class="seg"><button class="${lf.mode==='funil'?'on':''}" onclick="lf.mode='funil';render()">Funil</button><button class="${lf.mode==='tabela'?'on':''}" onclick="lf.mode='tabela';render()">Tabela</button></div>
+  <div class="seg"><button class="${lf.mode==='funil'?'on':''}" onclick="lf.mode='funil';render()">Funil</button><button class="${lf.mode==='tabela'?'on':''}" onclick="lf.mode='tabela';render()">Contatos</button><button class="${lf.mode==='perdas'?'on':''}" onclick="lf.mode='perdas';render()">Perdas</button></div>
   <div class="filters"><input id="lq" placeholder="Buscar lead" value="${esc(lf.q)}" style="width:140px"><select id="lw"><option value="">Todos</option>${S.members.map(m=>`<option value="${m.id}" ${lf.who===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select><select id="lo"><option value="">Origens</option>${ORIGINS.map(o=>`<option ${lf.origin===o?'selected':''}>${o}</option>`).join('')}</select></div>
   <button class="btn ghost" onclick="importLeads()">⬆ Importar</button><button class="btn" onclick="openLead()">+ Novo lead</button></div>`;
+  if(lf.mode==='perdas')return vPerdas(tb);
   if(lf.mode==='funil')return tb+`<div class="board6">${STAGES.map(([k,n,c])=>{const l=v.filter(x=>x.stage===k),tot=l.reduce((a,x)=>a+ +x.value,0);
     return `<div class="col lcol" data-stage="${k}"><h3><span class="dot" style="background:${c}"></span>${n}<em>${l.length}</em></h3><div class="sum">${brl(tot)}/mês</div>${l.map(lcard).join('')||'<div class="empty small">Arraste leads para cá</div>'}</div>`}).join('')}</div>`;
-  return tb+`<table class="tbl"><thead><tr><th>Oficina</th><th>Contato</th><th>Origem</th><th>Plano</th><th>Valor/mês</th><th>Resp.</th><th>Etapa</th><th>Próxima ação</th><th></th></tr></thead><tbody>
-  ${v.map(l=>`<tr style="--c:${stageColor(l.stage)}"><td class="tt" onclick="openLead('${l.id}')">${esc(l.name)}${leadAlert(l)?`<div class="late small">⚠ ${leadAlert(l)}</div>`:''}</td><td>${esc(l.contact)}</td><td><span class="tag">${esc(l.origin)}</span></td><td>${PLANS[l.plan][0]}</td><td><b>${brl(l.value)}</b></td><td>${avatar(l.who)}</td>
+  return tb+`<table class="tbl"><thead><tr><th>Oficina</th><th>Contato</th><th>Tentativas</th><th>Origem</th><th>Plano</th><th>Valor/mês</th><th>Resp.</th><th>Etapa</th><th>Próxima ação</th><th></th></tr></thead><tbody>
+  ${v.map(l=>`<tr style="--c:${stageColor(l.stage)}"><td class="tt" onclick="openLead('${l.id}')">${esc(l.name)}${leadAlert(l)?`<div class="late small">⚠ ${leadAlert(l)}</div>`:''}${l.stage==='lost'&&l.lostReason?`<div class="small late">✖ ${esc(l.lostReason)}</div>`:''}</td><td>${esc(l.contact)}</td><td>${stars(l)}</td><td><span class="tag">${esc(l.origin)}</span></td><td>${PLANS[l.plan][0]}</td><td><b>${brl(l.value)}</b></td><td>${avatar(l.who)}</td>
   <td><select class="pill" style="background:${stageColor(l.stage)}" onchange="moveLead('${l.id}',this.value)">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></td>
   <td><input type="date" value="${l.next||''}" onchange="S.leads.find(x=>x.id==='${l.id}').next=this.value;save();render()"></td>
-  <td>${l.phone?`<a href="https://wa.me/${waNum(l.phone)}" target="_blank" title="WhatsApp">💬</a>`:''}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Nenhum lead ainda. Clique em “+ Novo lead” ou “Importar”.</td></tr>'}</tbody></table>`;
+  <td>${l.phone?`<a href="https://wa.me/${waNum(l.phone)}" target="_blank" title="WhatsApp">💬</a>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">Nenhum lead ainda. Clique em “+ Novo lead” ou “Importar”.</td></tr>'}</tbody></table>`;
 }
 function bindLeadDnd(){
   let id=null;
@@ -412,7 +510,8 @@ function openLead(id){
   <div><label>Etapa</label><select id="l_stage">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
   <div><label>Próxima ação</label><input type="date" id="l_next" value="${l.next||''}"></div></div>
   <label>Anotações</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…">${esc(l.notes)}</textarea>
-  ${l.lostReason?`<div class="small late" style="margin-top:8px">Motivo da perda: ${esc(l.lostReason)}</div>`:''}
+  ${id?`<label>Tentativas de contato</label>${stars(l)}`:''}
+  ${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:8px">Motivo da perda: ${esc(l.lostReason)}${l.lostNote?' · '+esc(l.lostNote):''}</div>`:''}
   <div style="display:flex;gap:8px;margin-top:20px">${id?`<button class="btn ghost" style="color:var(--bad)" onclick="delLead('${id}')">Excluir</button>`:''}<div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveLead('${id||''}')">Salvar</button></div>`;
   document.getElementById('mbg').classList.add('on');setTimeout(()=>document.getElementById('l_name').focus(),50);
 }
@@ -420,8 +519,9 @@ function saveLead(id){
   const g=i=>document.getElementById(i).value;const name=g('l_name').trim();if(!name){document.getElementById('l_name').focus();return}
   const plan=g('l_plan');let value=parseFloat(g('l_value'))||0;if(plan!=='pro'&&!value)value=PLANS[plan][1];
   const v={name,contact:g('l_contact'),phone:g('l_phone'),origin:g('l_origin'),plan,value,who:g('l_who'),next:g('l_next'),notes:g('l_notes')};const st=g('l_stage');
-  if(id){Object.assign(S.leads.find(x=>x.id===id),v);log(`atualizou o lead “${name}”`);moveLead(id,st)}
-  else{const l={id:uid(),...v,stage:'new',reach:0,created:Date.now(),lastTouch:Date.now()};S.leads.push(l);log(`cadastrou o lead “${name}”`);gain(5,'novo lead');if(st!=='new')moveLead(l.id,st)}
+  let lid=id;
+  if(id){const l=S.leads.find(x=>x.id===id);Object.assign(l,v);log(`atualizou o lead “${name}”`);if(st==='lost'&&l.stage!=='lost'){save();openLoss(id);render();return}moveLead(id,st)}
+  else{const l={id:uid(),...v,stage:'new',reach:0,attempts:0,created:Date.now(),lastTouch:Date.now()};lid=l.id;S.leads.push(l);log(`cadastrou o lead “${name}”`);gain(5,'novo lead');if(st==='lost'){save();openLoss(l.id);render();return}if(st!=='new')moveLead(l.id,st)}
   save();closeM();render();
 }
 function delLead(id){if(!confirm('Excluir este lead?'))return;S.leads=S.leads.filter(l=>l.id!==id);save();closeM();render()}
@@ -435,7 +535,7 @@ function importLeads(){
 function doImport(){
   const lines=document.getElementById('i_txt').value.split('\n').map(s=>s.trim()).filter(Boolean);let n=0;
   lines.forEach(ln=>{const [name,contact='',phone='',origin='']=ln.split(/[;\t]/).map(s=>s.trim());if(!name)return;
-    S.leads.push({id:uid(),name,contact,phone,origin:ORIGINS.includes(origin)?origin:'Outbound',plan:'prof',value:219.9,who:S.me,stage:'new',reach:0,next:addDays(1),notes:'',created:Date.now(),lastTouch:Date.now()});n++});
+    S.leads.push({id:uid(),name,contact,phone,origin:ORIGINS.includes(origin)?origin:'Outbound',plan:'prof',value:219.9,who:S.me,stage:'new',reach:0,attempts:0,next:addDays(1),notes:'',created:Date.now(),lastTouch:Date.now()});n++});
   if(n){log(`importou ${n} lead(s)`);gain(n*2,n+' leads importados')}save();closeM();view='leads';location.hash='leads';render();
 }
 
