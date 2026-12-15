@@ -254,7 +254,7 @@ const LOSS_DEFAULT=['Não é oficina','Achou caro','Não responde','Já usa outr
 if(!S.lossReasons)S.lossReasons=LOSS_DEFAULT.map(n=>({id:uid(),name:n,active:true}));
 S.leads.forEach(l=>{if(l.attempts==null)l.attempts=0;if(l.stage!=='lost')return;if(!l.lostAt)l.lostAt=l.lastTouch||l.created||Date.now();
   if(!l.lostReasonId&&l.lostReason){const r=S.lossReasons.find(x=>x.name.toLowerCase()===String(l.lostReason).trim().toLowerCase());if(r)l.lostReasonId=r.id}});
-const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(S));if(window.mcSync)mcSync.push()};
 let view=location.hash.slice(1)||'painel';
 let filter={q:'',who:'',cat:''};
 const member=id=>S.members.find(m=>m.id===id)||{name:'—',color:'#999'};
@@ -451,7 +451,7 @@ const isAutoTask=t=>(t.desc||'').includes('Criada automaticamente pelo funil');
 function openWipe(){
   const it=[['leads','Leads (todas as etapas do funil, tentativas e motivos de perda)',S.leads.length],['sales','Vendas registradas',S.sales.length],['traffic','Lançamentos de tráfego',S.traffic.length],['auto','Tarefas criadas automaticamente pelo funil',S.tasks.filter(isAutoTask).length],['activity','Histórico de atividades (feed do painel)',S.activity.length]];
   document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">🧹 Zerar dados comerciais</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
-  <div class="small" style="color:var(--muted);margin-top:6px">Isto apaga os dados marcados <b>neste navegador</b>. Antes de apagar, um backup completo (.json) é baixado automaticamente: dá para voltar com o botão Importar.</div>
+  <div class="small" style="color:var(--muted);margin-top:6px">Isto apaga os dados marcados ${window.mcSync?'<b>para toda a equipe</b> (banco compartilhado)':'<b>neste navegador</b>'}. Antes de apagar, um backup completo (.json) é baixado automaticamente: dá para voltar com o botão Importar.</div>
   <div class="wipe">${it.map(([k,n,c])=>`<label><input type="checkbox" data-k="${k}" checked>${n}<b>${c}</b></label>`).join('')}</div>
   <div class="small" style="color:var(--muted);margin-top:10px">Não são apagados: equipe, tarefas criadas por vocês, aprovações, metas, rotina, XP e os motivos de perda configurados.</div>
   <label>Para confirmar, digite ZERAR</label><input id="w_ok" autocomplete="off" placeholder="ZERAR">
@@ -701,5 +701,7 @@ document.getElementById('imp').onclick=()=>file.click();
 document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.tasks)throw 0;S=d;save();render();toast('Backup importado!')}catch{toast('Arquivo inválido')}})};
 render();save();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>
