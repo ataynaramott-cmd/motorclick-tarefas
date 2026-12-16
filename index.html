@@ -173,6 +173,11 @@ aside{overflow-y:auto}.nav{padding:8px 12px}
 .mmsg.u{justify-content:flex-end}.mmsg.u>div{background:var(--primary);color:#fff;border:0;border-radius:14px 4px 14px 14px}.mmsg ul{margin:6px 0 6px 18px;padding:0}.mmsg li{margin:2px 0}.mmsg a{color:var(--primary);font-weight:600}
 .msug{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 10px}.msug button{border:1px solid #c3cfe4;background:#fff;color:var(--primary);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}.msug button:hover{background:#e9eef7}
 .mform{display:flex;gap:8px}.mform input{flex:1}
+.ag{display:flex;gap:10px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px}.ag.done>span:not(.sp){text-decoration:line-through;opacity:.55}.agt{width:46px;color:var(--primary);flex:none}
+.agd{font-weight:700;color:var(--primary);margin:14px 0 4px;text-transform:capitalize;font-size:13.5px}.agd.late{color:var(--bad)}
+.agf{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.agf #ag_txt{flex:1;min-width:220px}.agf input[type=date],.agf input[type=time],.agf select{width:auto}
+.ntf{display:flex;gap:12px;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line)}.ntf:last-child{border:0}.nic{font-size:20px;width:28px;text-align:center}.ntf a{color:var(--primary);font-weight:600}
+.nav .bn{background:#dc2626!important;color:#fff!important}
 .banner{background:#e9eef7;border:1px solid #c3cfe4;color:#1f3461;border-radius:12px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fbar{display:flex;align-items:center;gap:10px;margin:8px 0}.fbar span{width:100px;font-size:12.5px;color:var(--muted)}.fbar div{background:linear-gradient(90deg,var(--primary),var(--accent));color:#fff;font-weight:700;padding:6px 10px;border-radius:8px;min-width:34px;transition:width .5s;font-size:12.5px}.fbar small{color:var(--muted)}
 .alert{background:#fff7f7;border-color:#fecaca}
@@ -219,6 +224,7 @@ input,select,textarea{font-size:16px}
   <button class="sidetg" id="sidetg" onclick="toggleSide()" title="Recolher / expandir menu">‹</button>
   <div class="logo"><i><img class="lg" src="assets/logo-128.png" alt="MotorClick"><svg class="xhat" viewBox="0 0 40 32" aria-hidden="true"><path d="M5 25 C10 10 20 2 33 6 C30 12 31 18 34 23 Z" fill="#dc2626"/><path d="M14 9 C20 5 27 4 33 6 C31 9 31 11 31 13 C26 9 20 8 14 9Z" fill="#b91c1c" opacity=".55"/><rect x="2" y="22" width="34" height="8" rx="4" fill="#fff"/><circle cx="34" cy="6" r="4.5" fill="#fff"/></svg></i><span class="lights" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span></div>
   <button class="nav" data-v="painel">📊 Painel</button>
+  <button class="nav" data-v="notif">🔔 Notificações <span class="b bn" id="bNotif">0</span></button>
   <div class="sec">Comercial</div>
   <button class="nav" data-v="leads">👥 Leads <span class="b" id="bLeads">0</span></button>
   <button class="nav" data-v="fila">📞 Fila do dia <span class="b" id="bFila">0</span></button>
@@ -340,7 +346,7 @@ if(!S.funnelV2){S.leads.forEach(l=>{if(l.stage==='won')l.stage='support';if((l.r
 S.leads.forEach(l=>{if(l.attempts==null)l.attempts=0;if(l.stage!=='lost')return;if(!l.lostAt)l.lostAt=l.lastTouch||l.created||Date.now();
   if(!l.lostReasonId&&l.lostReason){const r=S.lossReasons.find(x=>x.name.toLowerCase()===String(l.lostReason).trim().toLowerCase());if(r)l.lostReasonId=r.id}});
 S.leads.forEach(l=>{if(!l.timeline){l.timeline=l.notes&&String(l.notes).trim()?[{id:uid(),t:l.created||Date.now(),by:l.who,text:String(l.notes).trim(),next:'',time:''}]:[];l.notes=''}});
-S.members=S.members||[];S.tasks=S.tasks||[];S.approvals=S.approvals||[];S.activity=S.activity||[];
+S.members=S.members||[];S.tasks=S.tasks||[];S.approvals=S.approvals||[];S.activity=S.activity||[];S.reminders=S.reminders||[];
 }
 normalize();
 const save=()=>{localStorage.setItem(KEY,JSON.stringify(S));if(cloudUser)cloudQueue()};
@@ -349,7 +355,7 @@ let filter={q:'',who:'',cat:''};
 const member=id=>S.members.find(m=>m.id===id)||{name:'—',color:'#999'};
 const ini=n=>n.split(/[\s(]+/).filter(Boolean).slice(0,2).map(x=>x[0]).join('').toUpperCase();
 const avatar=(id,sz=22)=>{const m=member(id);return `<span class="av" style="width:${sz}px;height:${sz}px;font-size:${sz*.42}px;background:${m.color}" title="${esc(m.name)}">${esc(ini(m.name))}</span>`};
-const log=txt=>{S.activity.unshift({t:Date.now(),who:S.me,txt});S.activity=S.activity.slice(0,40)};
+const log=txt=>{S.activity.unshift({t:Date.now(),who:S.me,txt});S.activity=S.activity.slice(0,300)};
 function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
 
 /* XP / streak */
@@ -472,7 +478,7 @@ function moveLead(id,st,opt){
   if(st==='trial'){mk(`Acompanhar teste grátis — ${l.name}`,2);mk(`Conversar sobre planos (dia 6 do teste) — ${l.name}`,6);toast('⚡ 2 tarefas criadas automaticamente para o teste grátis')}
   if(st==='meeting'){mk(`Reunião com ${l.name}`+(l.next?` (${fmt(l.next)})`:''),l.next&&l.next>=today()?Math.round((new Date(l.next)-new Date(today()))/864e5):0,'Vendas');toast('📅 Tarefa da reunião criada')}
   if(st==='support'&&!S.sales.some(s=>s.leadId===l.id)){
-    S.sales.push({id:uid(),leadId:l.id,client:l.name,plan:l.plan||'',value:l.value,date:today(),who:l.who,origin:l.origin,status:'active'});
+    S.sales.push({id:uid(),leadId:l.id,client:l.name,plan:l.plan||'',value:l.value,date:today(),who:l.who,origin:l.origin,status:'active',created:Date.now()});
     mk(`Onboarding — ${l.name}`,1,'Atendimento','m3');gain(50,'VENDA FECHADA! 🎉');confetti();log(`fechou a venda de “${l.name}” (${brl(l.value)}/mês) e enviou para Suporte`);toast('✅ Fechado! Cliente foi para Suporte')}
   save();render();
 }
@@ -688,7 +694,7 @@ function openSale(){
   document.getElementById('mbg').classList.add('on');
 }
 function saveSale(){const g=i=>document.getElementById(i).value;const c=g('s_client').trim();if(!c){document.getElementById('s_client').focus();return}
-  S.sales.push({id:uid(),client:c,plan:g('s_plan'),value:parseFloat(g('s_value'))||0,date:g('s_date')||today(),who:g('s_who'),origin:g('s_origin'),status:'active'});
+  S.sales.push({id:uid(),client:c,plan:g('s_plan'),value:parseFloat(g('s_value'))||0,date:g('s_date')||today(),who:g('s_who'),origin:g('s_origin'),status:'active',created:Date.now()});
   log(`registrou a venda de “${c}”`);gain(30,'venda registrada');confetti();save();closeM();render()}
 
 /* ---- Tráfego ---- */
@@ -1001,7 +1007,7 @@ function fridayBanner(){const d=new Date();if(d.getDay()!==5)return '';const le=
    Entende a pergunta por palavras-chave e período (hoje, ontem, semana, mês, mês passado, ano) e monta a resposta na hora. */
 let motoraLog=[];
 const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
-const MOTORA_SUG=['Quais retornos tenho hoje?','Quantos leads entraram este mês?','Quanto vendemos este mês?','Quem está inadimplente?','Por que estamos perdendo leads?','Quais leads estão parados?','Como está o funil?','Qual origem traz mais vendas?','Tarefas atrasadas','Resumo da semana'];
+const MOTORA_SUG=['O que houve à noite?','Minha agenda de amanhã','Quais retornos tenho hoje?','Quantos leads entraram este mês?','Quanto vendemos este mês?','Quem está inadimplente?','Por que estamos perdendo leads?','Quais leads estão parados?','Como está o funil?','Qual origem traz mais vendas?','Tarefas atrasadas','Resumo da semana'];
 function motoraPeriod(q){const t=today(),d=new Date(t+'T12:00');
   if(/\bontem\b/.test(q))return {from:addDays(-1),to:addDays(-1),txt:'ontem'};
   if(/\bhoje\b/.test(q))return {from:t,to:t,txt:'hoje'};
@@ -1019,8 +1025,14 @@ const ul=a=>a.length?'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'';
 const more=(a,n)=>a.length>n?`<div class="small" style="color:var(--muted)">…e mais ${a.length-n}.</div>`:'';
 function motoraWho(q){const m=S.members.find(m=>{const f=nrm(m.name).split(' ')[0];return f.length>2&&new RegExp('\\b'+f+'\\b').test(q)});
   if(m)return m;if(/\b(meu|minha|meus|minhas|tenho|eu)\b/.test(q))return member(S.me).id?member(S.me):null;return null}
-function motoraAnswer(raw){const q=nrm(raw).replace(/[?!.,]/g,' '),p=motoraPeriod(q),who=motoraWho(q),byWho=a=>who?a.filter(x=>x.who===who.id):a,wTxt=who?' de '+esc(who.name.split(' ')[0]):'';
+function motoraAnswer(raw){const rem=parseReminder(raw);
+  if(rem){addReminder(rem.text,rem.date,rem.time,rem.who);return `📅 Anotado na agenda${rem.who!==S.me?' de '+esc(member(rem.who).name.split(' ')[0]):''}: <b>${esc(rem.text)}</b>, ${whenTxt(rem.date,rem.time)}. ${rem.time?'Na hora, aparece em 🔔 Notificações.':'Aparece em 🔔 Notificações nesse dia.'}`}
+  const q=nrm(raw).replace(/[?!.,]/g,' '),p=motoraPeriod(q),who=motoraWho(q),byWho=a=>who?a.filter(x=>x.who===who.id):a,wTxt=who?' de '+esc(who.name.split(' ')[0]):'';
   const has=(...w)=>w.some(x=>q.includes(x));
+  if(has('noite','madrugada','18h','das 18','ate as 8','enquanto dormia'))return nightHtml(true);
+  if(has('agenda','compromisso','o que tenho','meu dia','marcado para','programado')){let day=today();const wd=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+    if(/depois de amanha/.test(q))day=addDays(2);else if(/amanha/.test(q))day=addDays(1);else{const w=wd.findIndex(x=>new RegExp('\\b'+x).test(q));if(w>=0){const c=new Date(today()+'T12:00').getDay();day=addDays((w-c+7)%7||7)}}
+    const it=agendaFor(day,who?who.id:null);return `📅 Agenda${wTxt} de <b>${dayLabel(day).toLowerCase()}</b>: ${it.length?it.length+' item(ns).':'nada marcado.'}${ul(it.map(x=>`${x.time?'<b>'+x.time+'</b> ':''}${x.k==='rem'?'⏰':x.k==='lead'?'📞':'🗂'} ${x.k==='lead'?lnk(x.l):esc(x.txt)}${who?'':' · '+esc(member(x.who).name.split(' ')[0])}${x.done?' ✔':''}`))}`}
   // lead específico pelo nome
   const named=S.leads.filter(l=>{const n=nrm(l.name).replace(/\(exemplo\)/,'').trim();return n.length>2&&q.includes(n)});
   if(named.length){const l=named.sort((a,b)=>b.name.length-a.name.length)[0],tl=l.timeline||[],last=tl[tl.length-1];
@@ -1079,19 +1091,104 @@ function motoraAnswer(raw){const q=nrm(raw).replace(/[?!.,]/g,' '),p=motoraPerio
   return `Não entendi essa ainda. 🙂 Eu respondo sobre <b>leads, retornos, funil, vendas, perdas, inadimplência, tarefas, origem, tráfego e financeiro</b>, e também procuro um lead pelo nome ou por uma palavra das anotações. Experimente uma das sugestões abaixo.`}
 function motoraAsk(t){t=(t||'').trim();if(!t)return;motoraLog.push({q:t,a:motoraAnswer(t)});motoraLog=motoraLog.slice(-30);render();const i=document.getElementById('mq');if(i)i.focus();const b=document.getElementById('mchat');if(b)b.scrollTop=b.scrollHeight}
 function vMotora(){setTimeout(()=>{const b=document.getElementById('mchat');if(b)b.scrollTop=b.scrollHeight},0);
-  return `<div class="top"><h1 style="display:flex;align-items:center;gap:10px"><img src="assets/logo-128.png" alt="" style="width:34px;height:34px;border-radius:9px"> Motora</h1></div>
-  <div class="card mtr"><div id="mchat" class="mchat">
-  <div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>Oi! Eu sou a <b>Motora</b>. Respondo na hora com o que está no CRM: leads, retornos, vendas, perdas, inadimplência, tarefas e mais. Pergunte do seu jeito, por exemplo “retornos da Pamela amanhã” ou “perdas do mês passado”.</div></div>
+  const seg=`<div class="seg">${[['chat','💬 Conversa'],['agenda','📅 Agenda'],['noite','🌙 Resumo da noite']].map(([k,t])=>`<button class="${motoraMode===k?'on':''}" onclick="motoraMode='${k}';render()">${t}</button>`).join('')}</div>`;
+  const top=`<div class="top"><h1 style="display:flex;align-items:center;gap:10px"><img src="assets/logo-128.png" alt="" style="width:34px;height:34px;border-radius:9px"> Motora</h1><div class="sp"></div>${seg}</div>`;
+  if(motoraMode==='agenda')return top+`<div style="max-width:860px">${vAgenda()}</div>`;
+  if(motoraMode==='noite')return top+`<div class="card mtr"><div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>${nightHtml(true)}</div></div><div class="small" style="color:var(--muted);margin-top:10px">Todo dia, a partir das 8h, este resumo também aparece em 🔔 Notificações.</div></div>`;
+  return top+`<div class="card mtr"><div id="mchat" class="mchat">
+  <div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>Oi! Eu sou a <b>Motora</b>. Respondo na hora com o que está no CRM: leads, retornos, vendas, perdas, inadimplência, tarefas e mais. Pergunte do seu jeito, por exemplo “retornos da Pamela amanhã” ou “perdas do mês passado”. Também anoto na agenda: “me lembre de ligar para a Oficina X amanhã às 10h”.</div></div>
   ${motoraLog.map(m=>`<div class="mmsg u"><div>${esc(m.q)}</div></div><div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>${m.a}</div></div>`).join('')}</div>
   <div class="msug">${MOTORA_SUG.map(s=>`<button onclick="motoraAsk(this.textContent)">${s}</button>`).join('')}</div>
   <form class="mform" onsubmit="event.preventDefault();motoraAsk(this.mq.value)"><input id="mq" name="mq" placeholder="Pergunte para a Motora…" autocomplete="off"><button class="btn">Perguntar</button></form>
   <div class="small" style="color:var(--muted);margin-top:6px">A Motora usa só os dados do CRM, direto no seu navegador. Não envia nada para fora e não gasta créditos de IA.</div></div>`}
 
+/* ================= Motora: agenda, resumo da noite (18h às 8h) e notificações ================= */
+let motoraMode='chat';
+const hhmm=ts=>{const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const dayLabel=d=>d===today()?'Hoje':d===addDays(1)?'Amanhã':new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+/* Agenda: lembretes + retornos de leads + tarefas com prazo, de um dia */
+function agendaFor(day,who){const it=[];
+  S.reminders.filter(r=>r.date===day&&(!who||r.who===who)).forEach(r=>it.push({k:'rem',time:r.time||'',txt:r.text,who:r.who,done:r.done,r}));
+  openLeads().filter(l=>l.next===day&&(!who||l.who===who)).forEach(l=>it.push({k:'lead',time:l.nextTime||'',txt:'Retorno: '+l.name,who:l.who,l}));
+  S.tasks.filter(t=>t.due===day&&t.status!=='done'&&(!who||t.who===who)).forEach(t=>it.push({k:'task',time:'',txt:'Tarefa: '+t.title,who:t.who,t}));
+  return it.sort((a,b)=>(a.time||'99').localeCompare(b.time||'99'))}
+function agendaItemHtml(x){const ic=x.k==='rem'?'⏰':x.k==='lead'?'📞':'🗂';
+  const act=x.k==='rem'?`<button class="btn sm ghost" onclick="remToggle('${x.r.id}')">${x.done?'Desfazer':'OK'}</button><button class="small nedit" style="position:static" onclick="remDel('${x.r.id}')">Excluir</button>`:x.k==='lead'?`<button class="btn sm ghost" onclick="openLead('${x.l.id}')">Abrir</button>`:`<button class="btn sm ghost" onclick="openTask('${x.t.id}')">Abrir</button>`;
+  return `<div class="ag${x.done?' done':''}"><b class="agt">${x.time||'—'}</b><span>${ic} ${esc(x.txt)} <span class="small" style="color:var(--muted)">· ${esc(member(x.who).name.split(' ')[0])}</span></span><span class="sp"></span>${act}</div>`}
+function addReminder(text,date,time,who){const r={id:uid(),text,date:date||today(),time:time||'',who:who||S.me,by:S.me,created:Date.now(),done:false};S.reminders.push(r);
+  log(`agendou “${text}” para ${whenTxt(r.date,r.time)}${r.who!==S.me?' ('+member(r.who).name.split(' ')[0]+')':''}`);save();return r}
+function remToggle(id){const r=S.reminders.find(x=>x.id===id);if(!r)return;r.done=!r.done;r.doneAt=r.done?Date.now():null;r.doneBy=r.done?S.me:null;save();render()}
+function remDel(id){if(!confirm('Excluir este compromisso da agenda?'))return;S.reminders=S.reminders.filter(x=>x.id!==id);save();render()}
+function saveRemForm(){const g=i=>document.getElementById(i).value;const t=g('ag_txt').trim();if(!t){document.getElementById('ag_txt').focus();return}
+  addReminder(t,g('ag_date'),g('ag_time'),g('ag_who'));toast('📅 Na agenda');render()}
+/* Interpreta “me lembre de ligar pro João amanhã às 10h” */
+const WB='(?<![\\wÀ-ÿ])',WE='(?![\\wÀ-ÿ])';
+const RX_DATE=new RegExp(WB+'((depois de )?amanh[ãa]|hoje|((no|na|nesta|próxima|proxima) )?(segunda|terça|terca|quarta|quinta|sexta|s[áa]bado|domingo)(-feira)?|dia \\d{1,2}|\\d{1,2}/\\d{1,2}(/\\d{2,4})?)'+WE,'gi');
+const RX_TIME=new RegExp(WB+'((às|as|a partir das|pelas)\\s*\\d{1,2}([:h]\\d{2})?\\s*h?|\\d{1,2}(:\\d{2}|h\\d{0,2}))'+WE,'gi');
+function parseReminder(raw){const q=nrm(raw);if(!/^(me |nos )?(lembr|lembrete|agend|anot\w* na agenda|marc\w* (na agenda|um|uma|reuniao|compromisso))/.test(q)&&!/^(coloc|poe|bota)\w* na agenda/.test(q))return null;
+  let date=today();const wd=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+  if(/depois de amanha/.test(q))date=addDays(2);else if(/amanha/.test(q))date=addDays(1);
+  else{const m=q.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/)||null,dm=q.match(/\bdia (\d{1,2})\b/);
+    if(m){const y=m[3]?(m[3].length===2?'20'+m[3]:m[3]):today().slice(0,4);date=y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');if(!m[3]&&date<today())date=(+y+1)+date.slice(4)}
+    else if(dm){let mo=today().slice(0,7);date=mo+'-'+dm[1].padStart(2,'0');if(date<today())date=monthAdd(mo,1)+'-'+dm[1].padStart(2,'0')}
+    else{const w=wd.findIndex(x=>new RegExp('\\b'+x).test(q));if(w>=0){const cur=new Date(today()+'T12:00').getDay();let n=(w-cur+7)%7||7;date=addDays(n)}}}
+  let time='';const tm=q.match(/\b(?:as|a partir das|pelas)\s*(\d{1,2})(?:[:h](\d{2}))?\s*h?\b/)||q.match(/\b(\d{1,2})(?::(\d{2})|h(\d{2})?)\b/);
+  if(tm){const h=+tm[1],mi=tm[2]||tm[3]||'00';if(h<24)time=String(h).padStart(2,'0')+':'+mi.padStart(2,'0')}
+  const who=motoraWho(q.replace(/^(me |nos )/,''))||member(S.me);
+  let text=raw.replace(/^\s*(me |nos )?(lembr\S*|lembrete:?|agend\S*|anot\S* na agenda|marc\S* na agenda|marc\S*|coloc\S* na agenda|p[oõ]e na agenda|bota na agenda)\s*(de |que |para |pra |:)?/i,'')
+    .replace(RX_DATE,'').replace(RX_TIME,'').replace(/\s{2,}/g,' ').replace(/[\s,.;-]+$/,'').trim();
+  text=text.charAt(0).toUpperCase()+text.slice(1);if(!text)return null;return {text,date,time,who:who.id||S.me}}
+/* Resumo da noite: das 18h de ontem às 8h de hoje (antes das 8h, mostra a noite em andamento) */
+function nightWindow(){const now=new Date(),e=new Date(now);e.setHours(8,0,0,0);const s=new Date(e);s.setDate(s.getDate()-1);s.setHours(18,0,0,0);
+  return {s:s.getTime(),e:Math.min(e.getTime(),now.getTime()),live:now<e,label:`${fmt(iso(s))} 18h → ${fmt(iso(e))} 8h`}}
+function nightData(w){w=w||nightWindow();const In=t=>t&&t>=w.s&&t<w.e;
+  return {w,leads:S.leads.filter(l=>In(l.created)),notes:S.leads.flatMap(l=>(l.timeline||[]).filter(n=>In(n.t)).map(n=>({l,n}))),lost:S.leads.filter(l=>l.stage==='lost'&&In(l.lostAt)),
+    sales:S.sales.filter(s=>In(s.created)),tasksDone:S.tasks.filter(t=>In(t.doneAt)),tasksNew:S.tasks.filter(t=>In(t.created)),act:S.activity.filter(a=>In(a.t)).sort((a,b)=>a.t-b.t),
+    rems:S.reminders.filter(r=>In(r.created))}}
+function nightHtml(full){const d=nightData(),w=d.w,tot=d.leads.length+d.notes.length+d.lost.length+d.sales.length+d.tasksDone.length+d.act.length;
+  const head=`🌙 <b>Resumo da noite</b> (${w.label}${w.live?', ainda em andamento':''})`;
+  if(!tot)return head+`<br>Noite tranquila: nenhum lead novo, anotação, venda ou mudança no CRM nesse período.`;
+  return head+ul([d.leads.length&&`<b>${d.leads.length} lead(s) novo(s)</b>: ${d.leads.slice(0,8).map(l=>lnk(l)+' ('+esc(l.origin||'')+', '+hhmm(l.created)+')').join(', ')}`,
+    d.sales.length&&`<b>${d.sales.length} venda(s)</b>: ${d.sales.map(s=>esc(s.client)+' '+brl(s.value)).join(', ')}`,
+    d.lost.length&&`<b>${d.lost.length} perdido(s)</b>: ${d.lost.map(l=>lnk(l)+' ('+esc(l.lostReason||'')+')').join(', ')}`,
+    d.notes.length&&`<b>${d.notes.length} anotação(ões)</b> em ${new Set(d.notes.map(x=>x.l.id)).size} lead(s)`,
+    d.tasksDone.length&&`<b>${d.tasksDone.length} tarefa(s) concluída(s)</b>`,d.tasksNew.length&&`${d.tasksNew.length} tarefa(s) criada(s)`,
+    d.rems.length&&`${d.rems.length} compromisso(s) agendado(s)`].filter(Boolean))
+   +(full&&d.notes.length?`<div class="small" style="margin-top:8px;font-weight:600">Anotações</div>${ul(d.notes.slice(0,30).map(({l,n})=>`<b>${hhmm(n.t)}</b> ${lnk(l)} · ${esc(member(n.by).name.split(' ')[0])}: “${esc(n.text.slice(0,160))}”`))}`:'')
+   +(full&&d.act.length?`<div class="small" style="margin-top:8px;font-weight:600">Tudo o que aconteceu</div>${ul(d.act.slice(0,40).map(a=>`<b>${hhmm(a.t)}</b> ${esc(member(a.who).name.split(' ')[0])} ${esc(a.txt)}`))}`:'')}
+/* Notificações: cada pessoa vê as suas e dá OK (o OK fica guardado para aquele login) */
+const ackKey=()=>'mc-ack-'+(cloudUser?cloudUser.email:S.me);
+const getAcks=()=>{try{return JSON.parse(localStorage.getItem(ackKey())||'{}')}catch{return {}}};
+function ackN(key){if(key.startsWith('rem:')){const r=S.reminders.find(x=>x.id===key.slice(4));if(r){r.done=true;r.doneAt=Date.now();r.doneBy=S.me;save()}}
+  else{const a=getAcks();a[key]=Date.now();const lim=Date.now()-60*864e5;for(const k in a)if(a[k]<lim)delete a[k];localStorage.setItem(ackKey(),JSON.stringify(a))}render()}
+function ackAll(){notifList().forEach(n=>{if(n.key.startsWith('rem:')){const r=S.reminders.find(x=>x.id===n.key.slice(4));if(r){r.done=true;r.doneAt=Date.now();r.doneBy=S.me}}else{const a=getAcks();a[n.key]=Date.now();localStorage.setItem(ackKey(),JSON.stringify(a))}});save();render()}
+function notifList(){const me=S.me,acks=getAcks(),now=new Date(),nowT=hhmm(now),t=today(),out=[];
+  S.reminders.filter(r=>r.who===me&&!r.done&&(r.date<t||(r.date===t&&(!r.time||r.time<=nowT)))).forEach(r=>out.push({key:'rem:'+r.id,ic:'⏰',txt:esc(r.text),sub:'Lembrete · '+whenTxt(r.date,r.time)+(r.by!==me?' · agendado por '+esc(member(r.by).name.split(' ')[0]):''),ord:r.date+(r.time||'00')}));
+  openLeads().filter(l=>l.who===me&&l.next&&l.next<=t).forEach(l=>out.push({key:'ret:'+l.id+':'+l.next+':'+(l.nextTime||''),ic:'📞',txt:(l.next<t?'Retorno atrasado: ':'Retorno hoje: ')+lnk(l),sub:whenTxt(l.next,l.nextTime)+' · '+esc(stageName(l.stage)),ord:l.next+(l.nextTime||'00')}));
+  S.tasks.filter(x=>x.who===me&&x.status!=='done'&&x.due&&x.due<=t).forEach(x=>out.push({key:'task:'+x.id+':'+x.due,ic:'🗂',txt:(x.due<t?'Tarefa atrasada: ':'Tarefa para hoje: ')+esc(x.title),sub:'Prazo '+fmt(x.due),ord:x.due+'00'}));
+  overdue().forEach(c=>out.push({key:'inad:'+c.sale.id+':'+c.month,ic:'💸',txt:'Mensalidade atrasada: '+esc(c.sale.client),sub:brl(c.value)+' · venceu '+fmt(c.due),ord:c.due+'00'}));
+  if(now.getHours()>=8){const d=nightData(),n=d.leads.length+d.notes.length+d.lost.length+d.sales.length+d.act.length;out.push({key:'night:'+t,ic:'🌙',txt:'Resumo da noite pronto',sub:n?`${d.leads.length} lead(s) novo(s), ${d.notes.length} anotação(ões), ${d.act.length} movimentação(ões)`:'Noite tranquila, sem movimento',ord:t+'08',go:"motoraMode='noite';view='motora';location.hash='motora';render()"})}
+  return out.filter(n=>!acks[n.key]).sort((a,b)=>a.ord.localeCompare(b.ord))}
+function vNotif(){const N=notifList();
+  return `<div class="top"><h1>🔔 Notificações</h1><div class="sp"></div>${N.length>1?'<button class="btn ghost" onclick="ackAll()">OK em todas</button>':''}</div>
+  <div class="card" style="max-width:860px">${N.map(n=>`<div class="ntf"><span class="nic">${n.ic}</span><div style="flex:1"><div>${n.txt}</div><div class="small" style="color:var(--muted)">${n.sub}</div></div>${n.go?`<button class="btn sm ghost" onclick="${n.go}">Ver</button>`:''}<button class="btn sm" onclick="ackN('${n.key}')">OK</button></div>`).join('')
+  ||'<div class="empty">✅ Tudo em dia. Nenhuma notificação para você agora.</div>'}</div>
+  <div class="small" style="color:var(--muted);margin-top:8px">Aqui aparecem os seus retornos e tarefas do dia ou atrasados, os lembretes da agenda, as mensalidades atrasadas e, a partir das 8h, o resumo da noite.</div>`}
+function vAgenda(){const who=agWho;const days=[0,1,2,3,4,5,6].map(i=>addDays(i));const late=S.reminders.filter(r=>!r.done&&r.date<today()&&(!who||r.who===who));
+  return `<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">📅 Agenda</h2><span class="sp"></span><select onchange="agWho=this.value;render()" style="width:auto"><option value="">Equipe toda</option>${S.members.map(m=>`<option value="${m.id}" ${who===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
+  <div class="agf"><input id="ag_txt" placeholder="Novo compromisso: reunião com a Oficina X, ligar para…" onkeydown="if(event.key==='Enter')saveRemForm()"><input type="date" id="ag_date" value="${today()}"><input type="time" id="ag_time"><select id="ag_who">${S.members.map(m=>`<option value="${m.id}" ${m.id===S.me?'selected':''}>${esc(m.name.split(' ')[0])}</option>`).join('')}</select><button class="btn" onclick="saveRemForm()">+ Agendar</button></div>
+  <div class="small" style="color:var(--muted);margin:4px 0 10px">Dica: na conversa, escreva “me lembre de ligar para o João amanhã às 10h”.</div>
+  ${late.length?`<div class="agd late">Atrasados</div>${late.map(r=>agendaItemHtml({k:'rem',time:fmt(r.date)+(r.time?' '+r.time:''),txt:r.text,who:r.who,r})).join('')}`:''}
+  ${days.map(d=>{const it=agendaFor(d,who);return `<div class="agd">${dayLabel(d)}</div>${it.map(agendaItemHtml).join('')||'<div class="small" style="color:var(--muted);padding:4px 0 6px">Nada marcado.</div>'}`}).join('')}</div>`}
+let agWho='';
+setInterval(()=>{const nb=document.getElementById('bNotif');if(!nb)return;const nn=notifList().length;if(String(nn)!==nb.textContent){nb.textContent=nn;nb.style.display=nn?'':'none';if(nn>+nb.dataset.last)toast('🔔 Nova notificação');nb.dataset.last=nn;if(view==='notif'&&!document.querySelector('#mbg.on'))render()}},60000);
+
 function render(){
   document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===view));
-  const V={motora:vMotora,leads:vLeads,vendas:vVendas,fila:vFila,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
+  const V={notif:vNotif,motora:vMotora,leads:vLeads,vendas:vVendas,fila:vFila,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
   const banner=hasDemo()?`<div class="banner">🧪 <b>Modo demonstração:</b> leads, vendas e tráfego de exemplo. <button class="btn sm" onclick="clearDemo()">Limpar exemplos e começar de verdade</button></div>`:fridayBanner();
   document.getElementById('app').innerHTML=banner+(V[view]||vPainel)();
+  {const nb=document.getElementById('bNotif'),nn=notifList().length;nb.textContent=nn;nb.style.display=nn?'':'none'}
   document.getElementById('bAberta').textContent=S.tasks.filter(t=>t.status!=='done').length;
   document.getElementById('bInad').textContent=new Set(overdue().map(c=>c.sale.id)).size;
   document.getElementById('bAppr').textContent=S.approvals.filter(a=>a.status==='p').length;
@@ -1143,7 +1240,7 @@ document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)ret
    Cada registro vira uma linha em public.items (kind, id, data). Login por e-mail e senha,
    com confirmação no e-mail; só e-mails da tabela allowed_emails conseguem se cadastrar. */
 const SB_URL='https://rozssndctsfllspgordy.supabase.co',SB_KEY='sb_publishable_N0hoqE2LDuwPLDTQ23R7sw_1AV-9vCv';
-const COLL=['leads','sales','tasks','payments','expenses','traffic','approvals','lossReasons','members','activity'];
+const COLL=['leads','sales','tasks','payments','expenses','traffic','approvals','lossReasons','members','activity','reminders'];
 const SETK=['salesGoal','finStart','funnelV2','lossV2','goals','funnel','routine','xp','streak','lastActive','lastExport','restoreTested']; // tudo compartilhado; só a identidade (S.me) é de cada login
 const APP_URL=location.origin+location.pathname;
 function snap(){const o={},st={};COLL.forEach(k=>{o[k]={};(S[k]||[]).forEach(x=>{if(x&&typeof x==='object'){if(!x.id)x.id=uid();o[k][x.id]=JSON.stringify(x)}})});SETK.forEach(k=>st[k]=JSON.stringify(S[k]===undefined?null:S[k]));return [o,st]}
