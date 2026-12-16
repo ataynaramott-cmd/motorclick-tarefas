@@ -167,6 +167,7 @@ aside{overflow-y:auto}.nav{padding:8px 12px}
 .rk{display:grid;grid-template-columns:28px 1fr 60px;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #f0f0f0}.rk:last-child{border-bottom:0}.rk .n{font-weight:800;color:var(--muted);text-align:center}.rk .b{height:10px;background:#fee2e2;border-radius:9px;overflow:hidden;margin-top:6px}.rk .b>div{height:100%;background:var(--bad);border-radius:9px}.rk .q{text-align:right;font-weight:700}
 .rsrow{display:flex;gap:8px;align-items:center;margin-top:8px}.rsrow input[type=text]{flex:1}
 .wipe{display:grid;gap:8px;margin-top:12px}.wipe label{display:flex!important;align-items:center;gap:10px;margin:0!important;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:500!important;color:var(--fg)!important;font-size:13px!important}.wipe input[type=checkbox]{width:auto!important}.wipe b{margin-left:auto}
+.dpts{display:grid;gap:6px;margin-top:12px;font-size:13.5px;line-height:1.45}.dpts>div{background:#f2f5fb;border:1px solid #dbe3f1;border-radius:10px;padding:8px 10px}
 .banner{background:#e9eef7;border:1px solid #c3cfe4;color:#1f3461;border-radius:12px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fbar{display:flex;align-items:center;gap:10px;margin:8px 0}.fbar span{width:100px;font-size:12.5px;color:var(--muted)}.fbar div{background:linear-gradient(90deg,var(--primary),var(--accent));color:#fff;font-weight:700;padding:6px 10px;border-radius:8px;min-width:34px;transition:width .5s;font-size:12.5px}.fbar small{color:var(--muted)}
 .alert{background:#fff7f7;border-color:#fecaca}
@@ -233,8 +234,10 @@ input,select,textarea{font-size:16px}
     <div class="row" style="justify-content:space-between;margin-top:10px"><b id="lvl">Nível 1</b><span class="small" id="streak">🔥 0 dias</span></div>
     <div class="bar"><div id="xpbar" style="width:0"></div></div>
     <div class="small" style="margin-top:6px" id="xptxt"></div>
-    <div style="display:flex;gap:6px;margin-top:10px"><button class="btn sm ghost" id="exp" style="flex:1">Exportar</button><button class="btn sm ghost" id="imp" style="flex:1">Importar</button></div>
+    <div style="display:flex;gap:6px;margin-top:10px"><button class="btn sm ghost" id="exp" style="flex:1">💾 Exportar tudo</button><button class="btn sm ghost" id="imp" style="flex:1">Importar</button></div>
     <button class="btn sm ghost" style="width:100%;margin-top:6px;color:var(--bad)" onclick="openWipe()">🧹 Zerar dados comerciais</button>
+    <button class="btn sm ghost" style="width:100%;margin-top:6px" onclick="openData()">🛡 Seus dados e backups</button>
+    <div class="small" id="bkSeal" style="margin-top:4px;color:#a9badb"></div>
     <div id="cloudBox" style="display:none;margin-top:10px"><div class="small" id="syncSt" style="color:#a9badb">☁ Conectado</div>
       <div style="display:flex;gap:6px;margin-top:6px"><button class="btn sm ghost" style="flex:1" onclick="openTeam()">👥 Equipe</button><button class="btn sm ghost" style="flex:1" onclick="logout()">Sair</button></div>
       <div class="small" id="cloudMe" style="color:#737373;margin-top:4px;overflow:hidden;text-overflow:ellipsis"></div></div>
@@ -448,7 +451,7 @@ function leadAlert(l){if(['support','lost'].includes(l.stage))return '';
   if(l.stage==='new'&&hoursSince(l.created)>=24)return 'Sem contato há '+hoursSince(l.created)+'h';
   if(l.next&&l.next<today())return 'Retorno atrasado ('+fmt(l.next)+(l.nextTime?' '+l.nextTime:'')+')';
   if(l.next===today()&&l.nextTime&&l.nextTime<nowHM())return 'Retorno atrasado (hoje '+l.nextTime+')';return ''}
-function visLeads(){const q=lf.q.toLowerCase();return S.leads.filter(l=>(!q||(l.name+l.contact+l.phone).toLowerCase().includes(q))&&(!lf.who||l.who===lf.who)&&(!lf.origin||l.origin===lf.origin))}
+function visLeads(){const q=lf.q.toLowerCase();return S.leads.filter(l=>(!q||(l.name+' '+l.contact+' '+l.phone+' '+(l.timeline||[]).map(n=>n.text).join(' ')).toLowerCase().includes(q))&&(!lf.who||l.who===lf.who)&&(!lf.origin||l.origin===lf.origin))}
 
 function moveLead(id,st,opt){
   if(st==='won')st='support';
@@ -463,7 +466,7 @@ function moveLead(id,st,opt){
   if(st==='trial'){mk(`Acompanhar teste grátis — ${l.name}`,2);mk(`Conversar sobre planos (dia 6 do teste) — ${l.name}`,6);toast('⚡ 2 tarefas criadas automaticamente para o teste grátis')}
   if(st==='meeting'){mk(`Reunião com ${l.name}`+(l.next?` (${fmt(l.next)})`:''),l.next&&l.next>=today()?Math.round((new Date(l.next)-new Date(today()))/864e5):0,'Vendas');toast('📅 Tarefa da reunião criada')}
   if(st==='support'&&!S.sales.some(s=>s.leadId===l.id)){
-    S.sales.push({id:uid(),leadId:l.id,client:l.name,plan:l.plan,value:l.value,date:today(),who:l.who,origin:l.origin,status:'active'});
+    S.sales.push({id:uid(),leadId:l.id,client:l.name,plan:l.plan||'',value:l.value,date:today(),who:l.who,origin:l.origin,status:'active'});
     mk(`Onboarding — ${l.name}`,1,'Atendimento','m3');gain(50,'VENDA FECHADA! 🎉');confetti();log(`fechou a venda de “${l.name}” (${brl(l.value)}/mês) e enviou para Suporte`);toast('✅ Fechado! Cliente foi para Suporte')}
   save();render();
 }
@@ -612,13 +615,15 @@ function openLead(id){
   <div><label>Etapa</label><select id="l_stage">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
   ${id?'':`<div><label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="l_next" value="${l.next||''}" style="flex:1"><input type="time" id="l_time" value="${l.nextTime||''}" style="width:110px"></div></div>`}</div>
   ${id?`<label>Histórico de contatos <span id="retnow" style="font-weight:600;color:#be185d;margin-left:6px">${l.next?'📅 Retorno marcado: '+whenTxt(l.next,l.nextTime):''}</span></label><div id="tl" class="tl">${tlHtml(l)}</div>
-  <div class="ncomp"><textarea id="n_text" rows="2" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
+  <div class="ncomp"><textarea id="n_text" rows="2" oninput="localStorage.setItem('mc-draft-${id}',this.value)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();addNote('${id}')}" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="small" style="color:var(--muted)">Próximo retorno (opcional):</span><input type="date" id="n_date" style="width:auto"><input type="time" id="n_time" style="width:110px"><span class="sp"></span><button class="btn sm" onclick="addNote('${id}')">+ Adicionar anotação</button></div></div>`
   :`<label>Primeira anotação</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…"></textarea>`}
   ${id?`<label>Tentativas de contato</label>${stars(l)}`:''}
   ${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:8px">Perdido: ${esc(ctxName(l.lostCtx))}${l.lostStage?' (estava em '+stageName(l.lostStage)+')':''} · Motivo: ${esc(l.lostReason)}${l.lostNote?' · '+esc(l.lostNote):''}</div>`:''}
-  <div style="display:flex;gap:8px;margin-top:20px">${id?`<button class="btn ghost" style="color:var(--bad)" onclick="delLead('${id}')">Excluir</button>`:''}<div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveLead('${id||''}')">Salvar</button></div>`;
-  document.getElementById('mbg').classList.add('on');setTimeout(()=>document.getElementById('l_name').focus(),50);
+  <div style="display:flex;gap:8px;margin-top:20px">${id?`<button class="btn ghost" style="color:var(--bad)" onclick="delLead('${id}')">Excluir</button>${cloudUser?`<button class="btn ghost" onclick="openVersions('${id}')">🕘 Versões</button>`:''}`:''}<div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveLead('${id||''}')">Salvar</button></div>`;
+  document.getElementById('mbg').classList.add('on');
+  if(id){const dr=localStorage.getItem('mc-draft-'+id);if(dr)document.getElementById('n_text').value=dr}
+  setTimeout(()=>document.getElementById(id?'n_text':'l_name').focus(),50);
 }
 function saveLead(id){
   const g=i=>document.getElementById(i).value;const name=g('l_name').trim();if(!name){document.getElementById('l_name').focus();return}
@@ -630,7 +635,7 @@ function saveLead(id){
   else{const first=g('l_notes').trim();const l={id:uid(),...v,timeline:first?[{id:uid(),t:Date.now(),by:S.me,text:first,next:'',time:''}]:[],stage:'new',reach:0,attempts:0,created:Date.now(),lastTouch:Date.now()};lid=l.id;S.leads.push(l);log(`cadastrou o lead “${name}”`);gain(5,'novo lead');if(st==='lost'){save();openLoss(l.id);render();return}if(st!=='new')moveLead(l.id,st)}
   save();closeM();render();
 }
-function delLead(id){if(!confirm('Excluir este lead?'))return;S.leads=S.leads.filter(l=>l.id!==id);save();closeM();render()}
+function delLead(id){if(!confirm(cloudUser?'Excluir este lead? Ele fica 30 dias na lixeira (🛡 Seus dados) e pode ser restaurado.':'Excluir este lead?'))return;localStorage.removeItem('mc-draft-'+id);S.leads=S.leads.filter(l=>l.id!==id);save();closeM();render()}
 function importLeads(){
   document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Importar leads</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
   <div class="small" style="color:var(--muted);margin-top:8px">Cole uma linha por lead (pode copiar direto do Excel/Google Sheets): <b>Oficina; Contato; WhatsApp; Origem</b>. Só a oficina é obrigatória.</div>
@@ -660,7 +665,7 @@ function vVendas(){
   <div style="display:grid;gap:14px"><div class="card"><h2>Meta do mês: ${mon.length}/${goal} clientes <button class="btn sm ghost" onclick="const n=prompt('Meta de novos clientes por mês:',${goal});if(n){S.salesGoal=+n||10;save();render()}">editar</button></h2><div class="prog" style="height:12px"><div style="width:${pct}%"></div></div></div>
   <div class="card"><h2>Ranking de vendedores</h2>${rank.map((r,i)=>`<div style="display:flex;align-items:center;gap:10px;padding:6px 0">${['🥇','🥈','🥉'][i]||'•'} ${avatar(r.m.id,24)}<b style="flex:1">${esc(r.m.name)}</b><span class="small" style="color:var(--muted)">${r.n} no mês • ${brl(r.v)}/mês</span></div>`).join('')||'<div class="empty small">Sem vendas ainda.</div>'}</div></div></div>
   <table class="tbl"><thead><tr><th>Cliente</th><th>Plano</th><th>Valor/mês</th><th>Início</th><th>Origem</th><th>Vendedor</th><th>Status</th><th></th></tr></thead><tbody>
-  ${S.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>`<tr style="--c:${s.status==='active'?'#16a34a':'#ef4444'}"><td class="tt">${esc(s.client)}</td><td>${PLANS[s.plan]?PLANS[s.plan][0]:s.plan}</td><td><b>${brl(s.value)}</b></td><td>${fmt(s.date)}</td><td><span class="tag">${esc(s.origin||'—')}</span></td><td>${avatar(s.who)}</td>
+  ${S.sales.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(s=>`<tr style="--c:${s.status==='active'?'#16a34a':'#ef4444'}"><td class="tt">${esc(s.client)}</td><td>${PLANS[s.plan]?PLANS[s.plan][0]:(s.plan||'—')}</td><td><b>${brl(s.value)}</b></td><td>${fmt(s.date)}</td><td><span class="tag">${esc(s.origin||'—')}</span></td><td>${avatar(s.who)}</td>
   <td><select class="pill" style="background:${s.status==='active'?'#16a34a':'#ef4444'}" onchange="saleStatus('${s.id}',this.value)"><option value="active" ${s.status==='active'?'selected':''}>Ativo</option><option value="canceled" ${s.status==='canceled'?'selected':''}>Cancelado</option></select></td><td><button onclick="delSale('${s.id}')" title="Excluir">🗑</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Nenhuma venda ainda. Feche um lead no funil ou registre uma venda.</td></tr>'}</tbody></table>`;
 }
 function saleStatus(id,st){const s=S.sales.find(x=>x.id===id);s.status=st;if(st==='canceled')s.canceledAt=today();else delete s.canceledAt;log(`${st==='canceled'?'registrou cancelamento de':'reativou'} “${s.client}”`);save();render()}
@@ -869,7 +874,7 @@ function addNote(id){const l=S.leads.find(x=>x.id===id);if(!l)return;const g=i=>
   l.timeline=l.timeline||[];l.timeline.push({id:uid(),t:Date.now(),by:S.me,text,next:d||'',time:d?h:''});
   if(d){l.next=d;l.nextTime=h;const rn=document.getElementById('retnow');if(rn)rn.textContent='📅 Retorno marcado: '+whenTxt(d,h)}
   l.lastTouch=Date.now();log(`anotou no lead “${l.name}”${d?' (retorno '+whenTxt(d,h)+')':''}`);save();
-  document.getElementById('tl').innerHTML=tlHtml(l);['n_text','n_date','n_time'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('tl').innerHTML=tlHtml(l);['n_text','n_date','n_time'].forEach(i=>document.getElementById(i).value='');localStorage.removeItem('mc-draft-'+id);
   const tl=document.getElementById('tl');tl.scrollTop=tl.scrollHeight;toast('📝 Anotação salva')}
 function editNote(lid,nid){const l=S.leads.find(x=>x.id===lid),n=l&&(l.timeline||[]).find(x=>x.id===nid);if(!n)return;
   const el=document.querySelector(`.note[data-n="${nid}"]`);
@@ -902,10 +907,94 @@ function vFila(){const all=openLeads(),day=all.filter(l=>l.next===filaDay).sort(
   <h2 style="font-size:14px;margin:14px 0 8px">${isT?'Retornos de hoje':'Retornos do dia'} (${day.length})</h2>
   <div class="flist">${day.map(l=>filaRow(l,isT&&l.nextTime&&l.nextTime<nowHM())).join('')||'<div class="empty small">Nenhum retorno marcado para este dia.</div>'}</div>`}
 
+
+/* ================= Proteção dos dados =================
+   Exportar tudo: um .zip com dados.json (tudo, reimportável), CSVs para Excel (leads, anotações, tarefas, financeiro),
+   uma ficha .html por lead e um LEIA-ME com as contagens. O .zip é montado aqui mesmo, sem depender de outro serviço. */
+const CRC_T=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+const crc32=b=>{let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC_T[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0};
+function makeZip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;const d=new Date(),dt=((d.getHours()<<11)|(d.getMinutes()<<5)|(d.getSeconds()>>1)),dd=(((d.getFullYear()-1980)<<9)|((d.getMonth()+1)<<5)|d.getDate());
+  files.forEach(f=>{const name=enc.encode(f.name),data=typeof f.data==='string'?enc.encode(f.data):f.data,crc=crc32(data);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,dt,true);h.setUint16(12,dd,true);h.setUint32(14,crc,true);h.setUint32(18,data.length,true);h.setUint32(22,data.length,true);h.setUint16(26,name.length,true);h.setUint16(28,0,true);
+    parts.push(new Uint8Array(h.buffer),name,data);
+    const c=new DataView(new ArrayBuffer(46));c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint16(10,0,true);c.setUint16(12,dt,true);c.setUint16(14,dd,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,name.length,true);c.setUint32(42,off,true);
+    cen.push(new Uint8Array(c.buffer),name);off+=30+name.length+data.length});
+  const cs=cen.reduce((a,b)=>a+b.length,0),e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
+  return new Blob([...parts,...cen,new Uint8Array(e.buffer)],{type:'application/zip'})}
+const dtTxt=t=>{if(!t)return '';const d=new Date(t);return iso(d)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const csvCell=v=>{v=v==null?'':String(v);return /[;"\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const toCSV=(head,rows)=>'﻿'+[head,...rows].map(r=>r.map(csvCell).join(';')).join('\r\n');
+const slug=s=>String(s||'lead').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w\- ]+/g,'').trim().replace(/\s+/g,'-').slice(0,50)||'lead';
+function leadHtml(l){const e=esc;return `<!DOCTYPE html><html lang="pt-BR"><meta charset="utf-8"><title>${e(l.name)}</title><style>body{font-family:system-ui,sans-serif;max-width:760px;margin:30px auto;padding:0 16px;color:#171717}h1{color:#1f3461}table{border-collapse:collapse}td{padding:4px 12px 4px 0;vertical-align:top}.n{border:1px solid #ddd;border-radius:10px;padding:10px 12px;margin:8px 0}.m{color:#737373;font-size:13px}</style>
+<h1>${e(l.name)}</h1><table>${[['Contato',l.contact],['WhatsApp',l.phone],['Etapa',stageName(l.stage)],['Valor mensal',brl(l.value)],['Plano',(PLANS[l.plan]||[l.plan])[0]],['Origem',l.origin],['Responsável',member(l.who).name],['Tentativas de contato',(l.attempts||0)+'/5'],['Próximo retorno',l.next?(fmt(l.next)+(l.nextTime?' '+l.nextTime:'')):''],['Criado em',dtTxt(l.created)],
+  ...(l.stage==='lost'?[['Perdido em',dtTxt(l.lostAt)],['Momento da perda',ctxName(l.lostCtx)],['Motivo',l.lostReason],['Detalhe',l.lostNote]]:[])].filter(r=>r[1]).map(r=>`<tr><td class="m">${r[0]}</td><td>${e(r[1])}</td></tr>`).join('')}</table>
+<h2>Histórico de contatos (${(l.timeline||[]).length})</h2>${(l.timeline||[]).map((n,i)=>`<div class="n"><div class="m">${i+1}º · ${dtTxt(n.t)} · ${e(member(n.by).name)}${n.editedAt?' · editado em '+dtTxt(n.editedAt):''}</div><div>${e(n.text).replace(/\n/g,'<br>')}</div>${n.next?`<div class="m">Retorno: ${fmt(n.next)} ${n.time||''}</div>`:''}</div>`).join('')||'<p class="m">Sem anotações.</p>'}
+<p class="m">Exportado do MotorClick em ${dtTxt(Date.now())}.</p></html>`}
+function exportAll(silent){
+  const leads=S.leads||[],notes=leads.flatMap(l=>(l.timeline||[]).map(n=>({l,n}))),ch=allCharges();
+  const files=[{name:'dados.json',data:JSON.stringify(S,null,2)},
+    {name:'leads.csv',data:toCSV(['id','empresa','contato','whatsapp','etapa','valor_mensal','plano','origem','responsavel','estrelas','proximo_retorno','hora_retorno','momento_perda','motivo_perda','detalhe_perda','perdido_em','criado_em','qtd_anotacoes'],
+      leads.map(l=>[l.id,l.name,l.contact,l.phone,stageName(l.stage),String(l.value).replace('.',','),(PLANS[l.plan]||[l.plan])[0],l.origin,member(l.who).name,l.attempts||0,l.next||'',l.nextTime||'',l.stage==='lost'?ctxName(l.lostCtx):'',l.lostReason||'',l.lostNote||'',dtTxt(l.lostAt),dtTxt(l.created),(l.timeline||[]).length]))},
+    {name:'anotacoes.csv',data:toCSV(['id_lead','empresa','ordem','data_hora','autor','texto','retorno_data','retorno_hora','editado_em'],notes.map(({l,n},i)=>[l.id,l.name,(l.timeline.indexOf(n)+1),dtTxt(n.t),member(n.by).name,n.text,n.next||'',n.time||'',dtTxt(n.editedAt)]))},
+    {name:'tarefas.csv',data:toCSV(['id','titulo','categoria','prioridade','prazo','status','responsavel','descricao','criada_em','concluida_em'],(S.tasks||[]).map(t=>[t.id,t.title,t.cat,t.pri,t.due||'',t.status,member(t.who).name,t.desc||'',dtTxt(t.created),dtTxt(t.doneAt)]))},
+    {name:'financeiro_mensalidades.csv',data:toCSV(['cliente','mes','vencimento','valor','status','pago_em'],ch.map(c=>[c.sale.client,c.month,c.due,String(c.value).replace('.',','),c.paid?'Pago':c.late?'Atrasado':'Pendente',c.paid?c.paid.paidAt:'']))},
+    {name:'financeiro_despesas.csv',data:toCSV(['data','descricao','categoria','valor'],(S.expenses||[]).map(e=>[e.date,e.desc,e.cat,String(e.amount).replace('.',',')]))},
+    {name:'vendas.csv',data:toCSV(['id','cliente','plano','valor_mensal','inicio','origem','vendedor','status','cancelado_em'],(S.sales||[]).map(s=>[s.id,s.client,(PLANS[s.plan]||[s.plan])[0],String(s.value).replace('.',','),s.date,s.origin||'',member(s.who).name,s.status==='active'?'Ativo':'Cancelado',s.canceledAt||'']))}];
+  const used={};leads.forEach(l=>{let n=slug(l.name);if(used[n])n+='-'+l.id;used[n]=1;files.push({name:'leads/'+n+'.html',data:leadHtml(l)})});
+  const cnt=`${leads.length} leads, ${notes.length} anotações, ${(S.tasks||[]).length} tarefas, ${(S.sales||[]).length} vendas, ${(S.expenses||[]).length} despesas`;
+  files.push({name:'LEIA-ME.txt',data:`MotorClick: exportação completa
+Gerada em ${dtTxt(Date.now())}${cloudUser?' por '+cloudUser.email:''}
+Conteúdo: ${cnt}
+
+dados.json ............ TUDO, sem perda (leads, anotações com autor e hora, retornos, estrelas, perdas, financeiro, tarefas, configurações). Reimporte pelo botão Importar do app.
+leads.csv ............. uma linha por lead. Abre no Excel ou Google Sheets (separador ; e acentos em UTF-8).
+anotacoes.csv ......... uma linha por anotação, com o id do lead. O histórico sai inteiro, nada cortado.
+tarefas.csv, vendas.csv, financeiro_*.csv ... demais listas.
+leads/*.html .......... uma ficha por lead para ler no navegador, sem instalar nada.
+
+Como levar para outro sistema: leads.csv importa direto em RD Station, Pipedrive, HubSpot ou Google Sheets;
+anotacoes.csv vira atividades/notas ligando pela coluna id_lead.
+`});
+  const blob=makeZip(files),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='motorclick-backup-'+today()+'.zip';a.click();
+  S.lastExport={t:Date.now(),by:S.me};save();if(!silent)toast('💾 Exportado: '+cnt);return cnt}
+
+/* ---- Seus dados: backups, lixeira, rotina ---- */
+let lastAutoBackup=null;
+async function loadBackupInfo(){if(!sb||!cloudUser)return;try{const {data}=await sb.from('backups').select('day,created_at,counts').order('day',{ascending:false}).limit(1);lastAutoBackup=data&&data[0]||null;renderSeal()}catch(e){}}
+function renderSeal(){const el=document.getElementById('bkSeal');if(!el)return;if(!lastAutoBackup){el.textContent='';return}
+  const h=(Date.now()-new Date(lastAutoBackup.created_at))/36e5;el.textContent=(h>48?'⚠ ':'🛡 ')+'Backup automático: '+fmtDT(new Date(lastAutoBackup.created_at).getTime());el.style.color=h>48?'#fca5a5':'#a9badb'}
+async function openData(){
+  const le=S.lastExport,rt=S.restoreTested;let bks=[],del=[],err='';
+  if(sb&&cloudUser){try{const r=await sb.from('backups').select('day,created_at,counts').order('day',{ascending:false}).limit(30);if(r.error)throw r.error;bks=r.data;
+      const h=await sb.from('items_history').select('hid,id,old_data,changed_at,changed_email').eq('op','DELETE').eq('kind','leads').gte('changed_at',new Date(Date.now()-30*864e5).toISOString()).order('changed_at',{ascending:false}).limit(200);if(h.error)throw h.error;
+      const seen=new Set(S.leads.map(l=>l.id));del=h.data.filter(x=>!seen.has(x.id)&&(seen.add(x.id),true))}catch(e){err=e.message||String(e)}}
+  window._del=del;
+  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">🛡 Seus dados</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
+  <div class="dpts"><div>✅ <b>Seus dados são seus.</b> Qualquer pessoa da equipe exporta tudo, quando quiser.</div><div>✅ <b>Sai inteiro, não só o telefone.</b> Anotações, histórico, retornos, perdas e financeiro, em Excel e em formato aberto.</div><div>✅ <b>Existe sempre uma cópia.</b> Todo dia às 03:00 o banco guarda uma cópia completa (30 dias), e toda sexta a equipe baixa uma cópia para fora.</div><div>✅ <b>Errou? Volta.</b> Toda mudança e exclusão fica no histórico; lead excluído pode ser restaurado por 30 dias.</div><div>✅ <b>Se trocarmos de ferramenta, levamos tudo.</b> O LEIA-ME do backup explica como.</div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn" onclick="exportAll()">💾 Exportar tudo (.zip)</button><button class="btn ghost" onclick="const n=prompt('Restauração testada hoje? Escreva OK para registrar.');if(n&&n.trim().toUpperCase()==='OK'){S.restoreTested={t:Date.now(),by:S.me};save();openData()}">✔ Registrar restauração testada</button></div>
+  <div class="small" style="color:var(--muted);margin-top:8px">Última cópia baixada: ${le?fmtDT(le.t)+' por '+esc(member(le.by).name):'nunca'} · Restauração testada: ${rt?fmtDT(rt.t)+' por '+esc(member(rt.by).name):'ainda não'}</div>
+  ${err?`<div class="late small" style="margin-top:10px">Proteção do banco ainda não ativada (${esc(err)}).</div>`:''}
+  ${cloudUser?`<label style="margin-top:16px">Cópias automáticas do banco (últimos 30 dias)</label>${bks.map(b=>`<div class="rk" style="grid-template-columns:1fr auto"><div>${fmt(b.day)}/${b.day.slice(0,4)} <span class="small" style="color:var(--muted)">· ${b.counts&&b.counts.leads||0} leads, ${b.counts&&b.counts.tasks||0} tarefas</span></div><button class="btn sm ghost" onclick="dlBackup('${b.day}')">Baixar</button></div>`).join('')||'<div class="empty small">Nenhuma cópia automática ainda.</div>'}
+  <label style="margin-top:16px">Lixeira: leads excluídos nos últimos 30 dias</label>${del.map((x,i)=>`<div class="rk" style="grid-template-columns:1fr auto"><div><b>${esc(x.old_data.name)}</b><div class="small" style="color:var(--muted)">excluído em ${fmtDT(new Date(x.changed_at).getTime())}${x.changed_email?' por '+esc(x.changed_email):''}</div></div><button class="btn sm" onclick="restoreLead(${i})">Restaurar</button></div>`).join('')||'<div class="empty small">Lixeira vazia.</div>'}`:''}`;
+  document.getElementById('mbg').classList.add('on')}
+async function dlBackup(day){const {data,error}=await sb.from('backups').select('data').eq('day',day).single();if(error)return toast(error.message);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data.data,null,2)],{type:'application/json'}));a.download='motorclick-copia-automatica-'+day+'.json';a.click()}
+function restoreLead(i){const x=window._del[i];if(!x)return;if(S.leads.some(l=>l.id===x.id))return toast('Esse lead já está no funil');
+  S.leads.push(x.old_data);log(`restaurou o lead “${x.old_data.name}” da lixeira`);save();render();toast('♻ Lead restaurado');openData()}
+function versionsOf(id){return sb.from('items_history').select('op,old_data,new_data,changed_at,changed_email').eq('kind','leads').eq('id',id).order('changed_at',{ascending:false}).limit(50)}
+async function openVersions(id){const {data,error}=await versionsOf(id);if(error)return toast(error.message);window._ver=data;const l=S.leads.find(x=>x.id===id);
+  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">🕘 Versões de “${esc(l?l.name:'')}”</h2><div class="sp"></div><button onclick="openLead('${id}')" style="font-size:14px">‹ voltar</button></div>
+  <div class="small" style="color:var(--muted);margin:6px 0 10px">Cada linha é como o lead estava antes de uma mudança. “Voltar para esta” recupera, por exemplo, uma anotação apagada sem querer.</div>
+  ${data.map((v,i)=>{const o=v.old_data||v.new_data||{};return `<div class="rk" style="grid-template-columns:1fr auto"><div><b>${fmtDT(new Date(v.changed_at).getTime())}</b> <span class="small" style="color:var(--muted)">${v.op==='INSERT'?'criado':v.op==='DELETE'?'excluído':'alterado'}${v.changed_email?' por '+esc(v.changed_email):''}</span><div class="small" style="color:var(--muted)">${esc(stageName(o.stage))} · ${(o.timeline||[]).length} anotações · ${brl(o.value)}</div></div>${v.old_data?`<button class="btn sm ghost" onclick="useVersion('${id}',${i})">Voltar para esta</button>`:''}</div>`}).join('')||'<div class="empty small">Sem versões anteriores.</div>'}`}
+function useVersion(id,i){const v=window._ver[i];if(!v||!v.old_data)return;if(!confirm('Voltar o lead para a versão de '+fmtDT(new Date(v.changed_at).getTime())+'? A versão atual também fica guardada no histórico.'))return;
+  const k=S.leads.findIndex(l=>l.id===id);const cur=k>=0?S.leads[k]:null;const nv=mergeTimeline(JSON.parse(JSON.stringify(v.old_data)),cur);if(k>=0)S.leads[k]=nv;else S.leads.push(nv);log(`voltou o lead “${nv.name}” para uma versão anterior`);save();render();openLead(id);toast('Versão recuperada (as anotações atuais foram mantidas)')}
+function fridayBanner(){const d=new Date();if(d.getDay()!==5)return '';const le=S.lastExport;if(le&&iso(new Date(le.t))===today())return '';
+  return `<div class="banner">💾 <b>Sexta-feira:</b> baixe a cópia da semana e guarde no seu computador. <button class="btn sm" onclick="exportAll()">Exportar tudo agora</button></div>`}
+
 function render(){
   document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===view));
   const V={leads:vLeads,vendas:vVendas,fila:vFila,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
-  const banner=hasDemo()?`<div class="banner">🧪 <b>Modo demonstração:</b> leads, vendas e tráfego de exemplo. <button class="btn sm" onclick="clearDemo()">Limpar exemplos e começar de verdade</button></div>`:'';
+  const banner=hasDemo()?`<div class="banner">🧪 <b>Modo demonstração:</b> leads, vendas e tráfego de exemplo. <button class="btn sm" onclick="clearDemo()">Limpar exemplos e começar de verdade</button></div>`:fridayBanner();
   document.getElementById('app').innerHTML=banner+(V[view]||vPainel)();
   document.getElementById('bAberta').textContent=S.tasks.filter(t=>t.status!=='done').length;
   document.getElementById('bInad').textContent=new Set(overdue().map(c=>c.sale.id)).size;
@@ -947,16 +1036,19 @@ document.getElementById('mbg').onclick=e=>{if(e.target.id==='mbg'&&mbgDown)close
 document.addEventListener('keydown',e=>{const typing=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if(e.key==='Escape')closeM();if(typing)return;
   if(e.key==='n'){e.preventDefault();openTask()}if(e.key==='/'){const q=document.getElementById('q');if(q){e.preventDefault();q.focus()}}});
-document.getElementById('exp').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,2)],{type:'application/json'}));a.download='motorclick-tarefas-backup-'+today()+'.json';a.click()};
+document.getElementById('exp').onclick=()=>exportAll();
 document.getElementById('imp').onclick=()=>file.click();
-document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.tasks)throw 0;S=d;save();render();toast('Backup importado!')}catch{toast('Arquivo inválido')}})};
+document.getElementById('file').onchange=e=>{const f=e.target.files[0];if(!f)return;e.target.value='';f.text().then(t=>{let d;try{d=JSON.parse(t);if(!d.tasks||!d.leads)throw 0}catch{return toast('Arquivo inválido: use o dados.json de dentro do .zip exportado')}
+  const w=prompt(`Importar SUBSTITUI todos os dados atuais${cloudUser?' da equipe inteira':''} (${S.leads.length} leads, ${S.tasks.length} tarefas) pelos do arquivo (${d.leads.length} leads, ${d.tasks.length} tarefas).\n\nAntes disso o app baixa uma cópia completa do que existe hoje.\n\nPara confirmar, escreva SUBSTITUIR`);
+  if(!w||w.trim().toUpperCase()!=='SUBSTITUIR')return toast('Importação cancelada. Nada mudou.');
+  exportAll(true);const me=S.me;S=d;S.me=me;normalize();if(cloudUser)ensureMember();log('importou um backup (substituiu os dados)');save();render();toast('Backup importado! A cópia do estado anterior foi baixada.')})};
 
 /* ================= Banco compartilhado (Supabase) =================
    Cada registro vira uma linha em public.items (kind, id, data). Login por e-mail e senha,
    com confirmação no e-mail; só e-mails da tabela allowed_emails conseguem se cadastrar. */
 const SB_URL='https://rozssndctsfllspgordy.supabase.co',SB_KEY='sb_publishable_N0hoqE2LDuwPLDTQ23R7sw_1AV-9vCv';
 const COLL=['leads','sales','tasks','payments','expenses','traffic','approvals','lossReasons','members','activity'];
-const SETK=['salesGoal','finStart','funnelV2','lossV2','goals','funnel','routine','xp','streak','lastActive']; // tudo compartilhado; só a identidade (S.me) é de cada login
+const SETK=['salesGoal','finStart','funnelV2','lossV2','goals','funnel','routine','xp','streak','lastActive','lastExport','restoreTested']; // tudo compartilhado; só a identidade (S.me) é de cada login
 const APP_URL=location.origin+location.pathname;
 function snap(){const o={},st={};COLL.forEach(k=>{o[k]={};(S[k]||[]).forEach(x=>{if(x&&typeof x==='object'){if(!x.id)x.id=uid();o[k][x.id]=JSON.stringify(x)}})});SETK.forEach(k=>st[k]=JSON.stringify(S[k]===undefined?null:S[k]));return [o,st]}
 function setSync(t,bad){const e=document.getElementById('syncSt');if(e){e.textContent=t;e.style.color=bad?'#fca5a5':'#a9badb'}}
@@ -1039,7 +1131,7 @@ async function startCloud(user){
   if(!document.querySelector('.nav[data-v="'+view+'"]')){view='painel';history.replaceState(null,'',APP_URL+'#painel')}
   document.getElementById('meSel').disabled=true;
   document.getElementById('cloudBox').style.display='block';document.getElementById('cloudMe').textContent=user.email;
-  render();save();
+  render();save();loadBackupInfo();
   sb.channel('mc-sync').on('postgres_changes',{event:'*',schema:'public',table:'items'},applyRemote).on('postgres_changes',{event:'*',schema:'public',table:'settings'},applyRemote).subscribe();
 }
 
