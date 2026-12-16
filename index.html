@@ -168,6 +168,11 @@ aside{overflow-y:auto}.nav{padding:8px 12px}
 .rsrow{display:flex;gap:8px;align-items:center;margin-top:8px}.rsrow input[type=text]{flex:1}
 .wipe{display:grid;gap:8px;margin-top:12px}.wipe label{display:flex!important;align-items:center;gap:10px;margin:0!important;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:500!important;color:var(--fg)!important;font-size:13px!important}.wipe input[type=checkbox]{width:auto!important}.wipe b{margin-left:auto}
 .dpts{display:grid;gap:6px;margin-top:12px;font-size:13.5px;line-height:1.45}.dpts>div{background:#f2f5fb;border:1px solid #dbe3f1;border-radius:10px;padding:8px 10px}
+.mtr{max-width:860px}.mchat{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 330px);min-height:260px;overflow:auto;padding:4px 2px 10px}
+.mmsg{display:flex;gap:10px;align-items:flex-start}.mmsg>img{width:30px;height:30px;border-radius:8px;flex:none}.mmsg>div{background:#f2f5fb;border:1px solid #dbe3f1;border-radius:4px 14px 14px 14px;padding:10px 13px;line-height:1.5;font-size:14px;max-width:88%}
+.mmsg.u{justify-content:flex-end}.mmsg.u>div{background:var(--primary);color:#fff;border:0;border-radius:14px 4px 14px 14px}.mmsg ul{margin:6px 0 6px 18px;padding:0}.mmsg li{margin:2px 0}.mmsg a{color:var(--primary);font-weight:600}
+.msug{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 10px}.msug button{border:1px solid #c3cfe4;background:#fff;color:var(--primary);border-radius:999px;padding:5px 11px;font-size:12.5px;cursor:pointer}.msug button:hover{background:#e9eef7}
+.mform{display:flex;gap:8px}.mform input{flex:1}
 .banner{background:#e9eef7;border:1px solid #c3cfe4;color:#1f3461;border-radius:12px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fbar{display:flex;align-items:center;gap:10px;margin:8px 0}.fbar span{width:100px;font-size:12.5px;color:var(--muted)}.fbar div{background:linear-gradient(90deg,var(--primary),var(--accent));color:#fff;font-weight:700;padding:6px 10px;border-radius:8px;min-width:34px;transition:width .5s;font-size:12.5px}.fbar small{color:var(--muted)}
 .alert{background:#fff7f7;border-color:#fecaca}
@@ -217,6 +222,7 @@ input,select,textarea{font-size:16px}
   <div class="sec">Comercial</div>
   <button class="nav" data-v="leads">👥 Leads <span class="b" id="bLeads">0</span></button>
   <button class="nav" data-v="fila">📞 Fila do dia <span class="b" id="bFila">0</span></button>
+  <button class="nav" data-v="motora">💬 Motora</button>
   <button class="nav" data-v="vendas">💰 Vendas</button>
   <button class="nav" data-v="financeiro">🏦 Financeiro</button>
   <button class="nav" data-v="inadimplencia">⏰ Inadimplência <span class="b" id="bInad">0</span></button>
@@ -991,9 +997,99 @@ function useVersion(id,i){const v=window._ver[i];if(!v||!v.old_data)return;if(!c
 function fridayBanner(){const d=new Date();if(d.getDay()!==5)return '';const le=S.lastExport;if(le&&iso(new Date(le.t))===today())return '';
   return `<div class="banner">💾 <b>Sexta-feira:</b> baixe a cópia da semana e guarde no seu computador. <button class="btn sm" onclick="exportAll()">Exportar tudo agora</button></div>`}
 
+/* ================= Motora: perguntas respondidas só com os dados do CRM (sem IA paga) =================
+   Entende a pergunta por palavras-chave e período (hoje, ontem, semana, mês, mês passado, ano) e monta a resposta na hora. */
+let motoraLog=[];
+const nrm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+const MOTORA_SUG=['Quais retornos tenho hoje?','Quantos leads entraram este mês?','Quanto vendemos este mês?','Quem está inadimplente?','Por que estamos perdendo leads?','Quais leads estão parados?','Como está o funil?','Qual origem traz mais vendas?','Tarefas atrasadas','Resumo da semana'];
+function motoraPeriod(q){const t=today(),d=new Date(t+'T12:00');
+  if(/\bontem\b/.test(q))return {from:addDays(-1),to:addDays(-1),txt:'ontem'};
+  if(/\bhoje\b/.test(q))return {from:t,to:t,txt:'hoje'};
+  if(/semana passada/.test(q)){const w=(d.getDay()+6)%7;return {from:addDays(-w-7),to:addDays(-w-1),txt:'na semana passada'}}
+  if(/semana/.test(q)){const w=(d.getDay()+6)%7;return {from:addDays(-w),to:t,txt:'nesta semana'}}
+  if(/mes passado|ultimo mes/.test(q)){const m=monthAdd(t.slice(0,7),-1);return {from:m+'-01',to:m+'-31',txt:'em '+monthName(m)}}
+  if(/\bano\b/.test(q))return {from:t.slice(0,4)+'-01-01',to:t,txt:'neste ano'};
+  if(/\b(30|trinta) dias\b/.test(q))return {from:addDays(-30),to:t,txt:'nos últimos 30 dias'};
+  if(/sempre|total|todos os tempos|geral/.test(q))return {from:'0000',to:'9999',txt:'desde o início'};
+  return {from:t.slice(0,8)+'01',to:t,txt:'neste mês',def:true}}
+const inP=(day,p)=>day&&day>=p.from&&day<=p.to+'~';
+const dOf=ts=>ts?iso(new Date(ts)):'';
+const lnk=l=>`<a href="#" onclick="openLead('${l.id}');return false">${esc(l.name)}</a>`;
+const ul=a=>a.length?'<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'';
+const more=(a,n)=>a.length>n?`<div class="small" style="color:var(--muted)">…e mais ${a.length-n}.</div>`:'';
+function motoraWho(q){const m=S.members.find(m=>{const f=nrm(m.name).split(' ')[0];return f.length>2&&new RegExp('\\b'+f+'\\b').test(q)});
+  if(m)return m;if(/\b(meu|minha|meus|minhas|tenho|eu)\b/.test(q))return member(S.me).id?member(S.me):null;return null}
+function motoraAnswer(raw){const q=nrm(raw).replace(/[?!.,]/g,' '),p=motoraPeriod(q),who=motoraWho(q),byWho=a=>who?a.filter(x=>x.who===who.id):a,wTxt=who?' de '+esc(who.name.split(' ')[0]):'';
+  const has=(...w)=>w.some(x=>q.includes(x));
+  // lead específico pelo nome
+  const named=S.leads.filter(l=>{const n=nrm(l.name).replace(/\(exemplo\)/,'').trim();return n.length>2&&q.includes(n)});
+  if(named.length){const l=named.sort((a,b)=>b.name.length-a.name.length)[0],tl=l.timeline||[],last=tl[tl.length-1];
+    return `<b>${lnk(l)}</b>: ${esc(stageName(l.stage))}, ${brl(l.value)}/mês, responsável ${esc(member(l.who).name)}, ${l.attempts||0}/5 tentativas.${l.contact?' Contato: '+esc(l.contact)+(l.phone?' ('+esc(l.phone)+')':'')+'.':''}
+    ${l.next?`<br>📅 Próximo retorno: ${whenTxt(l.next,l.nextTime)}.`:''}${l.stage==='lost'?`<br>✖ Perdido (${esc(ctxName(l.lostCtx))}): ${esc(l.lostReason||'sem motivo')}.`:''}
+    <br>${tl.length?`${tl.length} anotação(ões). Última, ${fmtDT(last.t)} por ${esc(member(last.by).name.split(' ')[0])}: “${esc(last.text.slice(0,240))}”`:'Nenhuma anotação ainda.'}`}
+  // inadimplência
+  if(has('inadimpl','devendo','atrasad','mensalidade','cobr','deve ')&&!has('tarefa','retorno')){const od=overdue(),by={};od.forEach(c=>{(by[c.sale.id]=by[c.sale.id]||{s:c.sale,cs:[]}).cs.push(c)});const L=Object.values(by).sort((a,b)=>b.cs.length-a.cs.length);
+    if(!L.length)return '✅ Ninguém em atraso agora. Todas as mensalidades vencidas estão pagas.';
+    const tot=od.reduce((a,c)=>a+c.value,0);return `⏰ <b>${L.length} cliente(s)</b> com mensalidade atrasada, total de <b>${brl(tot)}</b>:${ul(L.slice(0,10).map(x=>`<b>${esc(x.s.client)}</b>: ${x.cs.length} mensalidade(s), ${brl(x.cs.reduce((a,c)=>a+c.value,0))}, a mais antiga venceu em ${fmt(x.cs[0].due)} (${daysLate(x.cs[0].due)} dias)`))}${more(L,10)}`}
+  // retornos / fila
+  if(has('retorno','ligar','fila','agenda','follow','contatar','retornar')){const base=byWho(openLeads());
+    const tgt=/amanha/.test(q)?addDays(1):today(),day=base.filter(l=>l.next===tgt).sort((a,b)=>(a.nextTime||'99').localeCompare(b.nextTime||'99')),late=base.filter(l=>l.next&&l.next<today());
+    let r=`📞 <b>${day.length} retorno(s)</b>${wTxt} para ${tgt===today()?'hoje':'amanhã'}${day.length?':':'.'}${ul(day.slice(0,15).map(l=>`${l.nextTime?'<b>'+l.nextTime+'</b> ':''}${lnk(l)} · ${esc(stageName(l.stage))}`))}${more(day,15)}`;
+    if(late.length)r+=`<br>⚠ E <b>${late.length} atrasado(s)</b>:${ul(late.sort((a,b)=>a.next.localeCompare(b.next)).slice(0,8).map(l=>`${lnk(l)}, era ${fmt(l.next)}`))}${more(late,8)}`;return r}
+  // tarefas
+  if(has('tarefa','pendencia','afazer','to do','todo')){const ts=byWho(S.tasks.filter(t=>t.status!=='done')),late=ts.filter(isLate),todayT=ts.filter(t=>t.due===today());
+    const show=has('atrasad')?late:has('hoje')?todayT:ts;
+    return `🗂 ${wTxt?'Tarefas'+wTxt:'Tarefas da equipe'}: <b>${ts.length} abertas</b>, ${late.length} atrasadas, ${todayT.length} para hoje.${ul(show.sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')).slice(0,10).map(t=>`${esc(t.title)}${t.due?' · '+(isLate(t)?'<span class="late">venceu '+fmt(t.due)+'</span>':fmt(t.due)):''} · ${esc(member(t.who).name.split(' ')[0])}`))}${more(show,10)}`}
+  // perdas
+  if(has('perd','motivo','por que','porque','objec')){const lost=byWho(S.leads.filter(l=>l.stage==='lost'&&inP(dOf(l.lostAt),p)));
+    if(!lost.length)return `Nenhum lead perdido${wTxt} ${p.txt}.${p.def?' Pergunte “perdas do ano” para ver mais.':''}`;
+    const c={},m={};lost.forEach(l=>{const r=l.lostReason||'Sem motivo';c[r]=(c[r]||0)+1;const k=ctxName(l.lostCtx);m[k]=(m[k]||0)+1});const rk=Object.entries(c).sort((a,b)=>b[1]-a[1]),mk=Object.entries(m).sort((a,b)=>b[1]-a[1]);
+    return `✖ <b>${lost.length} lead(s) perdido(s)</b>${wTxt} ${p.txt}, ${brl(lost.reduce((a,l)=>a+ +l.value,0))}/mês que deixou de entrar.<br>Motivo mais comum: <b>${esc(rk[0][0])}</b> (${rk[0][1]}).${ul(rk.slice(0,6).map(([k,n])=>`${esc(k)}: ${n} (${Math.round(n/lost.length*100)}%)`))}Em que momento: ${mk.map(([k,n])=>esc(k)+' '+n).join(' · ')}.`}
+  // origem / canal
+  if(has('origem','canal','fonte','de onde','meta','google','indicac','organico')){const ls=S.leads.filter(l=>inP(dOf(l.created),p)),o={};ls.forEach(l=>{const k=l.origin||'—';o[k]=o[k]||{n:0,w:0,v:0};o[k].n++;if(l.stage==='support'){o[k].w++;o[k].v+= +l.value}});
+    const rk=Object.entries(o).sort((a,b)=>b[1].w-a[1].w||b[1].n-a[1].n);if(!rk.length)return `Nenhum lead entrou ${p.txt}.`;
+    return `📍 Origem dos leads ${p.txt}:${ul(rk.map(([k,x])=>`<b>${esc(k)}</b>: ${x.n} lead(s), ${x.w} fechado(s)${x.w?' ('+brl(x.v)+'/mês)':''}, conversão ${Math.round(x.w/x.n*100)}%`))}${rk[0][1].w?'A que mais fecha é <b>'+esc(rk[0][0])+'</b>.':''}`}
+  // tráfego
+  if(has('trafego','investi','gasto com anuncio','cpl','custo por lead','anuncio')){const T=S.traffic.filter(t=>inP(t.date,p)),sp=T.reduce((a,t)=>a+ +t.spend,0),ld=T.reduce((a,t)=>a+ +t.leads,0);
+    return T.length?`📈 Tráfego ${p.txt}: investido <b>${brl(sp)}</b>, ${ld} leads, custo por lead <b>${ld?brl(sp/ld):'—'}</b>.`:`Nenhum lançamento de tráfego ${p.txt}.`}
+  // vendas / faturamento / financeiro
+  if(has('vend','fech','fatur','mrr','receita','recorrent','cliente ativo','clientes ativos','suporte')){const sl=byWho(S.sales.filter(s=>inP(s.date,p))),act=S.sales.filter(s=>s.status==='active');
+    return `💰 <b>${sl.length} venda(s)</b>${wTxt} ${p.txt}, somando <b>${brl(sl.reduce((a,s)=>a+ +s.value,0))}/mês</b>.${ul(sl.slice(-8).reverse().map(s=>`${esc(s.client)} · ${brl(s.value)} · ${fmt(s.date)} · ${esc(member(s.who).name.split(' ')[0])}`))}Hoje são <b>${act.length} clientes ativos</b>, receita recorrente de <b>${brl(mrrNow())}/mês</b>.${S.salesGoal?' Meta do mês: '+brl(S.salesGoal)+'.':''}`}
+  if(has('despesa','gasto','lucro','caixa','financeiro','saldo')){const m=today().slice(0,7),ex=S.expenses.filter(e=>inP(e.date,p)),rec=S.payments.filter(x=>inP(x.paidAt,p)).reduce((a,x)=>a+ +x.amount,0),sp=ex.reduce((a,e)=>a+ +e.amount,0);
+    return `🏦 ${p.txt[0].toUpperCase()+p.txt.slice(1)}: recebido <b>${brl(rec)}</b>, despesas <b>${brl(sp)}</b>, resultado <b>${brl(rec-sp)}</b>.`}
+  // parados / sem contato
+  if(has('parad','sem contato','esquecid','sem resposta','abandon','frio','alerta')){const al=byWho(openLeads()).filter(l=>leadAlert(l)||hoursSince(l.lastTouch||l.created)>=72);
+    return al.length?`⚠ <b>${al.length} lead(s)</b>${wTxt} precisando de atenção:${ul(al.slice(0,12).map(l=>`${lnk(l)} · ${esc(leadAlert(l)||'sem movimento há '+Math.floor(hoursSince(l.lastTouch||l.created)/24)+' dias')}`))}${more(al,12)}`:'✅ Nenhum lead parado. Todos com contato em dia.'}
+  // funil / pipeline
+  if(has('funil','pipeline','etapa','andamento','em aberto','negocia')){const op=byWho(openLeads());
+    return `🔎 Funil${wTxt} agora: <b>${op.length} leads em aberto</b>, ${brl(op.reduce((a,l)=>a+ +l.value,0))}/mês em negociação.${ul(STAGES.filter(s=>!['support','lost'].includes(s[0])).map(s=>{const a=op.filter(l=>l.stage===s[0]);return `${esc(s[1])}: <b>${a.length}</b>${a.length?' · '+brl(a.reduce((x,l)=>x+ +l.value,0)):''}`}))}`}
+  // contagem por etapa citada
+  const st=STAGES.find(s=>q.includes(nrm(s[1]).split(' (')[0])||(s[0]==='trial'&&has('teste'))||(s[0]==='meeting'&&has('reuni'))||(s[0]==='proposal'&&has('proposta')));
+  if(st){const a=byWho(S.leads.filter(l=>l.stage===st[0]));return `<b>${a.length}</b> lead(s)${wTxt} em ${esc(st[1])}:${ul(a.slice(0,12).map(l=>`${lnk(l)} · ${brl(l.value)}${l.next?' · retorno '+whenTxt(l.next,l.nextTime):''}`))}${more(a,12)}`}
+  // leads novos
+  if(has('lead','entrou','entraram','novos','cadastr','contato')){const ls=byWho(S.leads.filter(l=>inP(dOf(l.created),p)));
+    return `👥 <b>${ls.length} lead(s)</b>${wTxt} entraram ${p.txt}. Desses, ${ls.filter(l=>l.stage==='support').length} fechados, ${ls.filter(l=>l.stage==='lost').length} perdidos e ${ls.filter(l=>!['support','lost'].includes(l.stage)).length} em andamento.${ul(ls.slice(-8).reverse().map(l=>`${lnk(l)} · ${esc(stageName(l.stage))} · ${esc(l.origin||'')}`))}`}
+  // resumo
+  if(has('resumo','como estamos','como esta','visao geral','relatorio','balanco','situacao')){const ls=S.leads.filter(l=>inP(dOf(l.created),p)),sl=S.sales.filter(s=>inP(s.date,p)),lost=S.leads.filter(l=>l.stage==='lost'&&inP(dOf(l.lostAt),p)),nt=S.leads.reduce((a,l)=>a+(l.timeline||[]).filter(n=>inP(dOf(n.t),p)).length,0);
+    return `📊 Resumo ${p.txt}:${ul([`${ls.length} leads novos`,`${nt} anotações de contato`,`${sl.length} vendas (${brl(sl.reduce((a,s)=>a+ +s.value,0))}/mês)`,`${lost.length} perdidos`,`${openLeads().length} leads em aberto no funil`,`${new Set(overdue().map(c=>c.sale.id)).size} cliente(s) inadimplente(s)`,`receita recorrente: ${brl(mrrNow())}/mês`])}`}
+  // busca livre nas anotações
+  const words=q.split(/\s+/).filter(w=>w.length>3&&!['quais','qual','quem','quando','como','onde','sobre','esta','estao','para','tenho','temos','algum','alguma','lead','leads','cliente'].includes(w));
+  if(words.length){const hits=S.leads.filter(l=>{const t=nrm(l.name+' '+l.contact+' '+(l.timeline||[]).map(n=>n.text).join(' ')+' '+(l.lostNote||''));return words.every(w=>t.includes(w))});
+    if(hits.length)return `🔍 Encontrei <b>${hits.length}</b> lead(s) que citam “${esc(words.join(' '))}”:${ul(hits.slice(0,10).map(l=>`${lnk(l)} · ${esc(stageName(l.stage))}`))}${more(hits,10)}`}
+  return `Não entendi essa ainda. 🙂 Eu respondo sobre <b>leads, retornos, funil, vendas, perdas, inadimplência, tarefas, origem, tráfego e financeiro</b>, e também procuro um lead pelo nome ou por uma palavra das anotações. Experimente uma das sugestões abaixo.`}
+function motoraAsk(t){t=(t||'').trim();if(!t)return;motoraLog.push({q:t,a:motoraAnswer(t)});motoraLog=motoraLog.slice(-30);render();const i=document.getElementById('mq');if(i)i.focus();const b=document.getElementById('mchat');if(b)b.scrollTop=b.scrollHeight}
+function vMotora(){setTimeout(()=>{const b=document.getElementById('mchat');if(b)b.scrollTop=b.scrollHeight},0);
+  return `<div class="top"><h1 style="display:flex;align-items:center;gap:10px"><img src="assets/logo-128.png" alt="" style="width:34px;height:34px;border-radius:9px"> Motora</h1></div>
+  <div class="card mtr"><div id="mchat" class="mchat">
+  <div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>Oi! Eu sou a <b>Motora</b>. Respondo na hora com o que está no CRM: leads, retornos, vendas, perdas, inadimplência, tarefas e mais. Pergunte do seu jeito, por exemplo “retornos da Pamela amanhã” ou “perdas do mês passado”.</div></div>
+  ${motoraLog.map(m=>`<div class="mmsg u"><div>${esc(m.q)}</div></div><div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>${m.a}</div></div>`).join('')}</div>
+  <div class="msug">${MOTORA_SUG.map(s=>`<button onclick="motoraAsk(this.textContent)">${s}</button>`).join('')}</div>
+  <form class="mform" onsubmit="event.preventDefault();motoraAsk(this.mq.value)"><input id="mq" name="mq" placeholder="Pergunte para a Motora…" autocomplete="off"><button class="btn">Perguntar</button></form>
+  <div class="small" style="color:var(--muted);margin-top:6px">A Motora usa só os dados do CRM, direto no seu navegador. Não envia nada para fora e não gasta créditos de IA.</div></div>`}
+
 function render(){
   document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===view));
-  const V={leads:vLeads,vendas:vVendas,fila:vFila,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
+  const V={motora:vMotora,leads:vLeads,vendas:vVendas,fila:vFila,financeiro:vFinanceiro,inadimplencia:vInadimplencia,trafego:vTrafego,painel:vPainel,quadro:vQuadro,lista:vLista,calendario:vCal,aprovacoes:vAppr,metas:vMetas,rotina:vRotina};
   const banner=hasDemo()?`<div class="banner">🧪 <b>Modo demonstração:</b> leads, vendas e tráfego de exemplo. <button class="btn sm" onclick="clearDemo()">Limpar exemplos e começar de verdade</button></div>`:fridayBanner();
   document.getElementById('app').innerHTML=banner+(V[view]||vPainel)();
   document.getElementById('bAberta').textContent=S.tasks.filter(t=>t.status!=='done').length;
