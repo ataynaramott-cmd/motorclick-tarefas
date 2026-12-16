@@ -187,6 +187,11 @@ aside{overflow-y:auto}.nav{padding:8px 12px}
 .nav .bn{background:#dc2626!important;color:#fff!important}
 @media (min-width:761px){aside{width:262px}body.side-min aside{width:78px}.nav{font-size:15.5px;padding:10px 14px;gap:12px}.nav .ic{font-size:19px;width:24px;text-align:center}.nav .b{font-size:12px;padding:2px 9px}.sec{font-size:11.5px}}
 @media (max-width:760px){.nav{font-size:11.5px;min-width:72px}.nav .ic{font-size:22px}}
+@media (min-width:761px){body.side-min aside{width:88px;padding:20px 12px}
+body.side-min .nav{padding:0;height:50px;min-height:50px;flex:none;width:100%;margin:1px 0;border-radius:14px}body.side-min aside{overflow-y:auto;scrollbar-width:none}body.side-min .sidetg{right:4px;top:4px;width:22px;height:22px}body.side-min .nav .ic{font-size:26px;width:auto;line-height:1;filter:drop-shadow(0 1px 1px #0006)}
+body.side-min .nav:hover{background:#24386a;transform:scale(1.06)}body.side-min .nav.on{background:#3d5a8a;box-shadow:inset 0 0 0 2px #6f8bbd}
+body.side-min .nav .b{top:3px;right:4px;font-size:11px;font-weight:700;min-width:20px;height:20px;line-height:20px;padding:0 5px;text-align:center;border:2px solid #0f1c3c;border-radius:99px;box-sizing:border-box}
+body.side-min .nav{transition:transform .12s,background .12s}}
 .swl{display:flex!important;align-items:center;gap:10px;margin-top:14px;cursor:pointer;user-select:none}.swl input{display:none}.sw{width:40px;height:22px;border-radius:99px;background:#cbd5e1;position:relative;transition:.15s;flex:none}
 .sw:after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s}.swl input:checked+.sw{background:var(--primary)}.swl input:checked+.sw:after{left:21px}
 .rdl{display:flex!important;align-items:center;gap:8px;margin:6px 0 0;font-weight:400;cursor:pointer}.rdl input{width:auto}
@@ -1244,6 +1249,7 @@ function render(){
   bindDnd();bindLeadDnd();fitBoard(bsv);
   document.getElementById('bFila').textContent=filaCount();
   document.getElementById('bLeads').textContent=S.leads.filter(l=>!['support','lost'].includes(l.stage)).length;
+  document.querySelectorAll('.nav .b').forEach(b=>b.style.display=b.textContent.trim()==='0'?'none':''); // contador zerado não aparece
 }
 /* Quadro fixo (como RD Station/Trello): o quadro ocupa a altura da tela, cada coluna rola na vertical
    e a barra horizontal fica sempre visível no rodapé do quadro. As posições de rolagem são mantidas entre redesenhos. */
