@@ -118,6 +118,7 @@ body.side-min .logo{justify-content:center;padding:4px 0 18px}body.side-min .me{
 body.side-min .me .row>div:not(.av){display:none}body.side-min .me>.row~.row{display:none!important}body.side-min .me .row{justify-content:center}
 }
 @media (max-width:760px){.sidetg{display:none}}
+.xt{width:100%;border-collapse:collapse;font-size:12px}.xt th{font-size:11px;color:var(--muted);font-weight:600;text-align:center;padding:4px;border-bottom:1px solid var(--line)}.xt th:first-child,.xt td:first-child{text-align:left}.xt td{padding:5px;text-align:center;border-bottom:1px solid #f0f0f0}
 #auth{position:fixed;inset:0;background:#f5f5f5;z-index:60;display:none;place-items:center;padding:16px}#auth.on{display:grid}
 #auth .abox{background:#fff;border-radius:18px;padding:26px;width:min(380px,100%);box-shadow:0 10px 40px #0001}
 #auth label{display:block;font-size:12px;font-weight:600;color:#525252;margin:12px 0 4px}#auth input{width:100%}
@@ -453,8 +454,8 @@ function moveLead(id,st,opt){
   if(st==='won')st='support';
   const l=S.leads.find(x=>x.id===id);if(!l||l.stage===st){render();return}
   if(st==='lost'&&!(opt&&opt.reasonId)){openLoss(id);render();return}
-  if(st==='lost'){const rs=S.lossReasons.find(r=>r.id===opt.reasonId);l.lostReasonId=opt.reasonId;l.lostReason=rs?rs.name:'';l.lostNote=opt.note||'';l.lostAt=Date.now()}
-  else if(l.stage==='lost'){delete l.lostReasonId;l.lostReason='';l.lostNote='';delete l.lostAt}
+  if(st==='lost'){const rs=S.lossReasons.find(r=>r.id===opt.reasonId);l.lostReasonId=opt.reasonId;l.lostReason=rs?rs.name:'';l.lostNote=opt.note||'';l.lostCtx=opt.ctx||ctxFromStage(l.stage);l.lostStage=l.stage;l.lostAt=Date.now()}
+  else if(l.stage==='lost'){delete l.lostReasonId;l.lostReason='';l.lostNote='';delete l.lostAt;delete l.lostCtx;delete l.lostStage}
   l.stage=st;l.lastTouch=Date.now();
   if(st!=='lost'&&st!=='future'&&stageIdx(st)>(l.reach||0))l.reach=stageIdx(st);
   log(st==='lost'?`marcou o lead “${l.name}” como Perdido (${l.lostReason})`:`moveu o lead “${l.name}” para ${stageName(st)}`);
@@ -469,10 +470,17 @@ function moveLead(id,st,opt){
 function stageIdx(k){return STAGES.findIndex(s=>s[0]===k)}
 
 /* ---- Perdido: motivo obrigatório ---- */
+const LOSS_CTX=[['first','Perda no primeiro contato','#94a3b8'],['trial','Em teste / parou de responder','#3d5a8a'],['meeting','Reunião agendada / parou de responder','#1f3461'],['other','Outra etapa / motivo','#c3cfe4']];
+const ctxFromStage=st=>['new','contact'].includes(st)?'first':st==='trial'?'trial':st==='meeting'?'meeting':'other';
+const ctxName=k=>(LOSS_CTX.find(c=>c[0]===k)||[,'Não informado'])[1];
 function openLoss(id){
   const l=S.leads.find(x=>x.id===id);if(!l)return;const act=S.lossReasons.filter(r=>r.active);
   document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Por que “${esc(l.name)}” foi perdido?</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
   <div class="small" style="color:var(--muted);margin-top:6px">Escolha o motivo principal. Ele entra no relatório de perdas.</div>
+  <label style="margin-top:14px">Em que momento o lead foi perdido?</label>
+  <div class="reasons">${LOSS_CTX.map(([k,n])=>`<label><input type="radio" name="lc" value="${k}" ${ctxFromStage(l.stage)===k?'checked':''}>${n}</label>`).join('')}</div>
+  <div class="small" style="color:var(--muted);margin-top:4px">Já vem marcado pela etapa atual (${stageName(l.stage)}). Troque se o lead estava em outro momento.</div>
+  <label style="margin-top:14px">Motivo principal</label>
   <div class="reasons">${act.map(r=>`<label><input type="radio" name="lr" value="${r.id}">${esc(r.name)}</label>`).join('')}</div>
   <label>Detalhe (opcional)</label><input id="lr_note" maxlength="200" placeholder="Ex.: usa o sistema X, achou caro o plano Profissional">
   <div id="lr_err" class="late small" style="margin-top:8px;display:none">Escolha um motivo para marcar como Perdido.</div>
@@ -481,7 +489,7 @@ function openLoss(id){
 }
 function confirmLoss(id){
   const r=document.querySelector('input[name=lr]:checked');if(!r){document.getElementById('lr_err').style.display='block';return}
-  const note=document.getElementById('lr_note').value.trim();closeM();moveLead(id,'lost',{reasonId:r.value,note});toast('Lead marcado como Perdido');
+  const c=document.querySelector('input[name=lc]:checked');const note=document.getElementById('lr_note').value.trim();closeM();moveLead(id,'lost',{reasonId:r.value,note,ctx:c?c.value:'other'});toast('Lead marcado como Perdido');
 }
 /* ---- Configurar motivos de perda ---- */
 function openReasons(){
@@ -519,6 +527,14 @@ function vPerdas(tb){
   const byId={};lost.forEach(l=>{const k=l.lostReasonId&&S.lossReasons.some(r=>r.id===l.lostReasonId)?l.lostReasonId:'_sem';(byId[k]=byId[k]||[]).push(l)});
   const rk=Object.entries(byId).map(([k,ls])=>({name:k==='_sem'?'Sem motivo padronizado':(S.lossReasons.find(r=>r.id===k)||{}).name,n:ls.length,v:ls.reduce((s,l)=>s+ +l.value,0)})).sort((x,y)=>y.n-x.n||y.v-x.v);
   const tot=lost.length,mx=Math.max(1,...rk.map(r=>r.n));
+  rk.forEach(r=>r.ls=lost.filter(l=>(l.lostReasonId&&S.lossReasons.some(x=>x.id===l.lostReasonId)?(S.lossReasons.find(x=>x.id===l.lostReasonId)||{}).name:'Sem motivo padronizado')===r.name));
+  const ctxCols=[...LOSS_CTX.map(c=>c[0]),...(lost.some(l=>!l.lostCtx)?['_na']:[])];
+  const ctxRows=ctxCols.map(k=>({name:k==='_na'?'Não informado (perdas antigas)':ctxName(k),c:k==='_na'?'#d4d4d4':LOSS_CTX.find(c=>c[0]===k)[2],n:lost.filter(l=>(l.lostCtx||'_na')===k).length})).filter(r=>r.n);
+  const cmx=Math.max(1,...ctxRows.map(r=>r.n)),xmx=Math.max(1,...rk.flatMap(r=>ctxCols.map(c=>r.ls.filter(l=>(l.lostCtx||'_na')===c).length)));
+  const allLost=visLeads().filter(l=>l.stage==='lost'&&l.lostAt);
+  const evo=[...Array(6)].map((_,i)=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-5+i);const mo=iso(d).slice(0,7);const ls=allLost.filter(l=>iso(new Date(l.lostAt)).slice(0,7)===mo);
+    return {l:d.toLocaleDateString('pt-BR',{month:'short'}).replace('.',''),n:ls.length,parts:[...LOSS_CTX.map(c=>({name:c[1],c:c[2],n:ls.filter(l=>l.lostCtx===c[0]).length})),{name:'Não informado',c:'#e5e5e5',n:ls.filter(l=>!l.lostCtx).length}]}});
+  const emx=Math.max(1,...evo.map(m=>m.n));
   const per=[['7','7 dias'],['30','30 dias'],['90','90 dias'],['mes','Este mês'],['mesant','Mês passado'],['tudo','Tudo']];
   return tb+`<div class="top" style="margin-top:-6px"><div class="seg">${per.map(([k,n])=>`<button class="${lossF.p===k?'on':''}" onclick="lossF.p='${k}';render()">${n}</button>`).join('')}</div><div class="sp"></div><button class="btn ghost sm" onclick="openReasons()">⚙ Configurar motivos</button></div>
   <div class="kpis"><div class="card kpi"><div class="small" style="color:var(--muted)">Leads perdidos</div><b style="font-size:28px">${tot}</b></div>
@@ -526,6 +542,11 @@ function vPerdas(tb){
   <div class="card kpi"><div class="small" style="color:var(--muted)">MRR que deixou de entrar</div><b style="font-size:24px">${brl(lost.reduce((s,l)=>s+ +l.value,0))}</b></div></div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
   <div class="card"><h2 style="font-size:15px;margin-bottom:6px">Ranking de motivos</h2>${rk.map((r,i)=>`<div class="rk"><span class="n">${i+1}º</span><div><div style="display:flex;justify-content:space-between"><span>${esc(r.name)}</span><span class="small" style="color:var(--muted)">${Math.round(r.n/tot*100)}% · ${brl(r.v)}/mês</span></div><div class="b"><div style="width:${r.n/mx*100}%"></div></div></div><span class="q">${r.n}</span></div>`).join('')||'<div class="empty small">Nenhum lead perdido neste período.</div>'}</div>
+  <div class="card"><h2 style="font-size:15px;margin-bottom:6px">Em que momento perdemos</h2>${ctxRows.map(r=>`<div class="rk"><span class="n" style="color:${r.c}">■</span><div><div style="display:flex;justify-content:space-between"><span>${esc(r.name)}</span><span class="small" style="color:var(--muted)">${tot?Math.round(r.n/tot*100):0}%</span></div><div class="b"><div style="width:${r.n/cmx*100}%;background:${r.c}"></div></div></div><span class="q">${r.n}</span></div>`).join('')||'<div class="empty small">Nenhum lead perdido neste período.</div>'}</div>
+  <div class="card" style="overflow:auto"><h2 style="font-size:15px;margin-bottom:6px">Motivo × momento da perda</h2>${rk.length?`<table class="xt"><thead><tr><th>Motivo</th>${ctxCols.map(c=>`<th title="${esc(ctxName(c))}">${esc(ctxName(c).split(' /')[0].replace('Perda no ',''))}</th>`).join('')}<th>Total</th></tr></thead><tbody>${rk.map(r=>`<tr><td>${esc(r.name)}</td>${ctxCols.map(c=>{const n=r.ls.filter(l=>(l.lostCtx||'_na')===c).length;return `<td style="background:rgba(31,52,97,${n?Math.min(.75,.12+n/xmx*.6):0});color:${n/xmx>.6?'#fff':'inherit'}">${n||''}</td>`}).join('')}<td><b>${r.n}</b></td></tr>`).join('')}</tbody></table>`:'<div class="empty small">Sem dados.</div>'}</div>
+  <div class="card"><h2 style="font-size:15px;margin-bottom:6px">Evolução das perdas (6 meses)</h2>
+    <div class="small" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px">${LOSS_CTX.map(c=>`<span><span style="color:${c[2]}">■</span> ${esc(c[1].split(' /')[0])}</span>`).join('')}<span><span style="color:#e5e5e5">■</span> Não informado</span></div>
+    ${evo.map(m=>`<div style="display:grid;grid-template-columns:52px 1fr 28px;gap:8px;align-items:center;margin:5px 0"><span class="small" style="text-transform:capitalize">${m.l}</span><div style="display:flex;height:14px;border-radius:6px;overflow:hidden;background:#f3f4f6">${m.parts.map(p=>p.n?`<div title="${esc(p.name)}: ${p.n}" style="width:${p.n/emx*100}%;background:${p.c}"></div>`:'').join('')}</div><b class="small">${m.n}</b></div>`).join('')}</div>
   <div class="card"><h2 style="font-size:15px;margin-bottom:6px">Perdidos no período</h2>${lost.slice(0,50).map(l=>`<div class="rk" style="grid-template-columns:1fr auto;cursor:pointer" onclick="openLead('${l.id}')"><div><b>${esc(l.name)}</b><div class="small" style="color:var(--muted)">${esc(l.lostReason||'—')}${l.lostNote?' · '+esc(l.lostNote):''}</div></div><div class="small" style="color:var(--muted);text-align:right">${new Date(l.lostAt).toLocaleDateString('pt-BR')}<br>${'★'.repeat(l.attempts||0)}${'☆'.repeat(5-(l.attempts||0))}</div></div>`).join('')||'<div class="empty small">—</div>'}</div></div>`;
 }
 /* ---- Zerar dados comerciais (início da operação real) ---- */
@@ -590,20 +611,20 @@ function openLead(id){
   <div><label>Valor mensal (R$)</label><input id="l_value" type="number" step="0.01" value="${l.value}"></div>
   <div><label>Responsável</label><select id="l_who">${S.members.map(x=>`<option value="${x.id}" ${l.who===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div><label>Etapa</label><select id="l_stage">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
-  <div><label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="l_next" value="${l.next||''}" style="flex:1"><input type="time" id="l_time" value="${l.nextTime||''}" style="width:110px"></div></div></div>
-  ${id?`<label>Histórico de contatos</label><div id="tl" class="tl">${tlHtml(l)}</div>
+  ${id?'':`<div><label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="l_next" value="${l.next||''}" style="flex:1"><input type="time" id="l_time" value="${l.nextTime||''}" style="width:110px"></div></div>`}</div>
+  ${id?`<label>Histórico de contatos <span id="retnow" style="font-weight:600;color:#be185d;margin-left:6px">${l.next?'📅 Retorno marcado: '+whenTxt(l.next,l.nextTime):''}</span></label><div id="tl" class="tl">${tlHtml(l)}</div>
   <div class="ncomp"><textarea id="n_text" rows="2" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="small" style="color:var(--muted)">Próximo retorno (opcional):</span><input type="date" id="n_date" style="width:auto"><input type="time" id="n_time" style="width:110px"><span class="sp"></span><button class="btn sm" onclick="addNote('${id}')">+ Adicionar anotação</button></div></div>`
   :`<label>Primeira anotação</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…"></textarea>`}
   ${id?`<label>Tentativas de contato</label>${stars(l)}`:''}
-  ${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:8px">Motivo da perda: ${esc(l.lostReason)}${l.lostNote?' · '+esc(l.lostNote):''}</div>`:''}
+  ${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:8px">Perdido: ${esc(ctxName(l.lostCtx))}${l.lostStage?' (estava em '+stageName(l.lostStage)+')':''} · Motivo: ${esc(l.lostReason)}${l.lostNote?' · '+esc(l.lostNote):''}</div>`:''}
   <div style="display:flex;gap:8px;margin-top:20px">${id?`<button class="btn ghost" style="color:var(--bad)" onclick="delLead('${id}')">Excluir</button>`:''}<div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveLead('${id||''}')">Salvar</button></div>`;
   document.getElementById('mbg').classList.add('on');setTimeout(()=>document.getElementById('l_name').focus(),50);
 }
 function saveLead(id){
   const g=i=>document.getElementById(i).value;const name=g('l_name').trim();if(!name){document.getElementById('l_name').focus();return}
   const plan=g('l_plan');let value=parseFloat(g('l_value'))||0;if(plan!=='pro'&&!value)value=PLANS[plan][1];
-  const v={name,contact:g('l_contact'),phone:g('l_phone'),origin:g('l_origin'),plan,value,who:g('l_who'),next:g('l_next'),nextTime:g('l_next')?g('l_time'):''};const st=g('l_stage');
+  const v={name,contact:g('l_contact'),phone:g('l_phone'),origin:g('l_origin'),plan,value,who:g('l_who')};if(!id){v.next=g('l_next');v.nextTime=v.next?g('l_time'):''}const st=g('l_stage');
   const nt=id?(document.getElementById('n_text').value.trim()):'';if(nt&&confirm('Você escreveu uma anotação e não clicou em “Adicionar”. Salvar ela também?'))addNote(id);
   let lid=id;
   if(id){const l=S.leads.find(x=>x.id===id);Object.assign(l,v);log(`atualizou o lead “${name}”`);if(st==='lost'&&l.stage!=='lost'){save();openLoss(id);render();return}moveLead(id,st)}
@@ -847,7 +868,7 @@ function tlHtml(l){const tl=l.timeline||[];
 function addNote(id){const l=S.leads.find(x=>x.id===id);if(!l)return;const g=i=>document.getElementById(i).value;
   const text=g('n_text').trim(),d=g('n_date'),h=g('n_time');if(!text){document.getElementById('n_text').focus();return toast('Escreva a anotação')}
   l.timeline=l.timeline||[];l.timeline.push({id:uid(),t:Date.now(),by:S.me,text,next:d||'',time:d?h:''});
-  if(d){l.next=d;l.nextTime=h;const a=document.getElementById('l_next'),b=document.getElementById('l_time');if(a)a.value=d;if(b)b.value=h}
+  if(d){l.next=d;l.nextTime=h;const rn=document.getElementById('retnow');if(rn)rn.textContent='📅 Retorno marcado: '+whenTxt(d,h)}
   l.lastTouch=Date.now();log(`anotou no lead “${l.name}”${d?' (retorno '+whenTxt(d,h)+')':''}`);save();
   document.getElementById('tl').innerHTML=tlHtml(l);['n_text','n_date','n_time'].forEach(i=>document.getElementById(i).value='');
   const tl=document.getElementById('tl');tl.scrollTop=tl.scrollHeight;toast('📝 Anotação salva')}
