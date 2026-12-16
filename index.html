@@ -1099,8 +1099,7 @@ function vMotora(){setTimeout(()=>{const b=document.getElementById('mchat');if(b
   <div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>Oi! Eu sou a <b>Motora</b>. Respondo na hora com o que está no CRM: leads, retornos, vendas, perdas, inadimplência, tarefas e mais. Pergunte do seu jeito, por exemplo “retornos da Pamela amanhã” ou “perdas do mês passado”. Também anoto na agenda: “me lembre de ligar para a Oficina X amanhã às 10h”.</div></div>
   ${motoraLog.map(m=>`<div class="mmsg u"><div>${esc(m.q)}</div></div><div class="mmsg a"><img src="assets/logo-128.png" alt=""><div>${m.a}</div></div>`).join('')}</div>
   <div class="msug">${MOTORA_SUG.map(s=>`<button onclick="motoraAsk(this.textContent)">${s}</button>`).join('')}</div>
-  <form class="mform" onsubmit="event.preventDefault();motoraAsk(this.mq.value)"><input id="mq" name="mq" placeholder="Pergunte para a Motora…" autocomplete="off"><button class="btn">Perguntar</button></form>
-  <div class="small" style="color:var(--muted);margin-top:6px">A Motora usa só os dados do CRM, direto no seu navegador. Não envia nada para fora e não gasta créditos de IA.</div></div>`}
+  <form class="mform" onsubmit="event.preventDefault();motoraAsk(this.mq.value)"><input id="mq" name="mq" placeholder="Pergunte para a Motora…" autocomplete="off"><button class="btn">Perguntar</button></form></div>`}
 
 /* ================= Motora: agenda, resumo da noite (18h às 8h) e notificações ================= */
 let motoraMode='chat';
