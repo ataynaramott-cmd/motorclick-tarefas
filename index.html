@@ -610,7 +610,7 @@ function lcard(l){
   <div class="lc1"><span class="lcc">${l.contact?'👤 '+esc(l.contact):''}</span><b class="lcv">${brl(l.value)}</b></div>
   <div class="lc2">${stars(l)}</div>
   ${al?`<div class="lcr late">⚠ ${al}</div>`:ret?`<div class="lcr">⏭ Retorno: ${ret}</div>`:''}${l.stage==='lost'&&l.lostReason?`<div class="lcr late">✖ ${esc(l.lostReason)}</div>`:''}
-  ${l.stage==='meeting'?`<button class="btn sm lcb" onclick="event.stopPropagation();moveLead('${l.id}','support')">✅ Fechou na reunião</button>`:''}<select class="mv" onclick="event.stopPropagation()" onchange="moveLead('${l.id}',this.value)">${STAGES.map(o=>`<option value="${o[0]}" ${l.stage===o[0]?'selected':''}>Mover: ${o[1]}</option>`).join('')}</select></div>`;
+  <select class="mv" onclick="event.stopPropagation()" onchange="moveLead('${l.id}',this.value)">${STAGES.map(o=>`<option value="${o[0]}" ${l.stage===o[0]?'selected':''}>Mover: ${o[1]}</option>`).join('')}</select></div>`;
 }
 function vLeads(){
   const v=visLeads();
@@ -637,15 +637,16 @@ function openLead(id){
   const l=id?S.leads.find(x=>x.id===id):{name:'',contact:'',phone:'',origin:'Meta Ads',plan:'',value:0,who:S.me,stage:'new',next:addDays(1),notes:''};
   document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">${id?'Lead':'Novo lead'}</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
   <label>Oficina</label><input id="l_name" value="${esc(l.name)}" placeholder="Nome da oficina">
+  ${id?'':`<label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="l_next" value="${l.next||''}" style="flex:1"><input type="time" id="l_time" value="${l.nextTime||''}" style="width:130px"></div>`}
   <div class="two"><div><label>Contato</label><input id="l_contact" value="${esc(l.contact)}"></div><div><label>WhatsApp</label><input id="l_phone" value="${esc(l.phone)}" placeholder="(44) 99999-9999"></div>
   <div><label>Origem</label><select id="l_origin">${ORIGINS.map(o=>`<option ${l.origin===o?'selected':''}>${o}</option>`).join('')}</select></div>
   <div><label>Valor mensal (R$)</label><input id="l_value" type="number" step="0.01" min="0" value="${l.value||0}" title="Valor estimado entra a partir da demonstração"></div>
   <div><label>Responsável</label><select id="l_who">${S.members.map(x=>`<option value="${x.id}" ${l.who===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div><label>Etapa</label><select id="l_stage">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
-  ${id?'':`<div><label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="l_next" value="${l.next||''}" style="flex:1"><input type="time" id="l_time" value="${l.nextTime||''}" style="width:110px"></div></div>`}</div>
+  </div>
   ${id?`<label>Histórico de contatos <span id="retnow" style="font-weight:600;color:#be185d;margin-left:6px">${l.next?'📅 Retorno marcado: '+whenTxt(l.next,l.nextTime):''}</span></label><div id="tl" class="tl">${tlHtml(l)}</div>
-  <div class="ncomp"><textarea id="n_text" rows="2" oninput="localStorage.setItem('mc-draft-${id}',this.value)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();addNote('${id}')}" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
-  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px"><span class="small" style="color:var(--muted)">Próximo retorno (opcional):</span><input type="date" id="n_date" style="width:auto"><input type="time" id="n_time" style="width:110px"><span class="sp"></span><button class="btn sm" onclick="addNote('${id}')">+ Adicionar anotação</button></div></div>`
+  <div class="ncomp"><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><span class="small" style="color:var(--muted)">Próximo retorno (opcional):</span><input type="date" id="n_date" style="width:auto"><input type="time" id="n_time" style="width:130px"></div><textarea id="n_text" rows="2" oninput="localStorage.setItem('mc-draft-${id}',this.value)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();addNote('${id}')}" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
+  <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn sm" onclick="addNote('${id}')">+ Adicionar anotação</button></div></div>`
   :`<label>Primeira anotação</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…"></textarea>`}
   ${id?`<label>Tentativas de contato</label>${stars(l)}`:''}
   ${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:8px">Perdido: ${esc(ctxName(l.lostCtx))}${l.lostStage?' (estava em '+stageName(l.lostStage)+')':''} · Motivo: ${esc(l.lostReason)}${l.lostNote?' · '+esc(l.lostNote):''}</div>`:''}
