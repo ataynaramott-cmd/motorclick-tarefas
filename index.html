@@ -285,7 +285,7 @@ input,select,textarea{font-size:16px}
 const KEY='motorclick-tarefas-v1';
 let sb=null,cloudUser=null,synced={},syncedSet={},syncT=null,syncing=false,pendingRender=false;
 const COLS=[['todo','A fazer','#9aabc9'],['doing','Em andamento','#1f3461'],['review','Aguardando aprovação','#f59e0b'],['done','Concluído','#16a34a']];
-const STAGES=[['new','Novo lead','#9aabc9'],['contact','Contatado','#5b77a8'],['meeting','Reunião agendada','#4a6aa0'],['trial','Teste grátis','#3d5a8a'],['proposal','Proposta','#f59e0b'],['support','Suporte (fechado)','#16a34a'],['future','Contato futuro','#6f8bbd'],['lost','Perdido','#ef4444']];
+const STAGES=[['new','Novo lead','#9aabc9'],['contact','Contatado','#5b77a8'],['meeting','Reunião agendada','#4a6aa0'],['trial','Teste grátis','#3d5a8a'],['proposal','Proposta','#f59e0b'],['contract','Contrato','#2b4675'],['support','Fechado','#16a34a'],['future','Contato futuro','#6f8bbd'],['lost','Perdido','#ef4444']];
 const ORIGINS=['Meta Ads','Google Ads','Indicação','Orgânico','WhatsApp','Outbound'];
 const PLANS={basico:['Básico',119.9],prof:['Profissional',219.9],pro:['Pro (sob consulta)',0]};
 const CATS={Tráfego:'#1f3461',Criativo:'#3d5a8a',Site:'#5b77a8',Tracking:'#6f8bbd',Vendas:'#2b4675',Atendimento:'#4a6aa0'};
@@ -360,6 +360,8 @@ if(!S.lossV2){const f=n=>S.lossReasons.find(r=>r.name.trim().toLowerCase()===n.t
   S.lossV2=true}
 /* v2 do funil: etapa Reunião agendada entra no índice 2 e Fechado vira Suporte */
 if(!S.funnelV2){S.leads.forEach(l=>{if(l.stage==='won')l.stage='support';if((l.reach||0)>=2)l.reach=(l.reach||0)+1});S.funnelV2=true}
+/* 21/12: coluna Contrato entra antes de Fechado (índice 5) */
+if(!S.contractV1){S.leads.forEach(l=>{if((l.reach||0)>=5)l.reach=(l.reach||0)+1});S.contractV1=true}
 S.leads.forEach(l=>{if(l.attempts==null)l.attempts=0;if(l.stage!=='lost')return;if(!l.lostAt)l.lostAt=l.lastTouch||l.created||Date.now();
   if(!l.lostReasonId&&l.lostReason){const r=S.lossReasons.find(x=>x.name.toLowerCase()===String(l.lostReason).trim().toLowerCase());if(r)l.lostReasonId=r.id}});
 S.leads.forEach(l=>{if(!l.timeline){l.timeline=l.notes&&String(l.notes).trim()?[{id:uid(),t:l.created||Date.now(),by:l.who,text:String(l.notes).trim(),next:'',time:''}]:[];l.notes=''}});
@@ -494,9 +496,10 @@ function moveLead(id,st,opt){
   const mk=(title,days,cat,who)=>S.tasks.push({id:uid(),title,desc:'⚡ Criada automaticamente pelo funil de leads.',cat:cat||'Atendimento',pri:'alta',due:addDays(days),status:'todo',who:who||l.who,subs:[],comments:[],created:Date.now(),doneAt:null});
   if(st==='trial'){mk(`Acompanhar teste grátis — ${l.name}`,2);mk(`Conversar sobre planos (dia 6 do teste) — ${l.name}`,6);toast('⚡ 2 tarefas criadas automaticamente para o teste grátis')}
   if(st==='meeting'){mk(`Reunião com ${l.name}`+(l.next?` (${fmt(l.next)})`:''),l.next&&l.next>=today()?Math.round((new Date(l.next)-new Date(today()))/864e5):0,'Vendas');toast('📅 Tarefa da reunião criada')}
+  if(st==='contract')mk(`Enviar contrato — ${l.name}`,0,'Vendas');
   if(st==='support'&&!S.sales.some(s=>s.leadId===l.id)){
     S.sales.push({id:uid(),leadId:l.id,client:l.name,plan:l.plan||'',value:l.value,date:today(),who:l.who,origin:l.origin,status:'active',created:Date.now()});
-    mk(`Onboarding — ${l.name}`,1,'Atendimento','m3');gain(50,'VENDA FECHADA! 🎉');confetti();log(`fechou a venda de “${l.name}” (${brl(l.value)}/mês) e enviou para Suporte`);toast('✅ Fechado! Cliente foi para Suporte')}
+    mk(`Onboarding — ${l.name}`,1,'Atendimento','m3');gain(50,'VENDA FECHADA! 🎉');confetti();log(`fechou a venda de “${l.name}” (${brl(l.value)}/mês) e marcou como Fechado`);toast('✅ Fechado!')}
   save();render();
 }
 function stageIdx(k){return STAGES.findIndex(s=>s[0]===k)}
@@ -765,13 +768,13 @@ function vLista(){
 /* ---- Metas & Funil ---- */
 function vMetas(){
   const L=S.leads,reach=n=>L.filter(l=>(l.reach||0)>=n).length;
-  const steps=[['Leads',L.length],['Contatados',reach(1)],['Reunião',reach(2)],['Teste grátis',reach(3)],['Proposta',reach(4)],['Fechados',reach(5)]],mx=Math.max(1,steps[0][1]);
+  const steps=[['Leads',L.length],['Contatados',reach(1)],['Reunião',reach(2)],['Teste grátis',reach(3)],['Proposta',reach(4)],['Contrato',reach(5)],['Fechados',reach(6)]],mx=Math.max(1,steps[0][1]);
   const act=S.sales.filter(s=>s.status==='active'),mrr=mrrNow();
   return `<div class="top"><h1>Metas & Funil</h1></div><div class="grid2">
   <div class="card"><h2>Metas da semana</h2>${S.goals.map(g=>{const p=Math.min(100,Math.round(g.cur/g.tar*100)||0);return `<div class="goal"><div class="t"><span>${esc(g.name)}</span><span>${g.cur}/${g.tar}</span></div><div class="prog"><div style="width:${p}%"></div></div><div style="margin-top:8px;display:flex;gap:6px"><button class="btn sm ghost" onclick="goal('${g.id}',-1)">−1</button><button class="btn sm" onclick="goal('${g.id}',1)">+1</button><button class="btn sm ghost" onclick="goal('${g.id}',5)">+5</button></div></div>`}).join('')}<button class="btn ghost sm" onclick="newGoal()">+ Nova meta</button></div>
   <div class="card"><h2>Funil comercial <span class="small" style="color:var(--muted);font-weight:400">(automático pelos Leads)</span></h2>
   ${steps.map(([n,v],i)=>`<div class="fbar"><span>${n}</span><div style="width:${Math.max(10,v/mx*70)}%">${v}</div><small>${i?(steps[i-1][1]?Math.round(v/steps[i-1][1]*100)+'%':'—'):''}</small></div>`).join('')}
-  <div class="kpis" style="margin:16px 0 0"><div class="card kpi"><span>Lead → Cliente</span><b>${L.length?Math.round(reach(5)/L.length*100)+'%':'—'}</b></div><div class="card kpi hl"><span>MRR ativo</span><b style="font-size:22px">${brl(mrr)}</b></div></div></div></div>`;
+  <div class="kpis" style="margin:16px 0 0"><div class="card kpi"><span>Lead → Cliente</span><b>${L.length?Math.round(reach(6)/L.length*100)+'%':'—'}</b></div><div class="card kpi hl"><span>MRR ativo</span><b style="font-size:22px">${brl(mrr)}</b></div></div></div></div>`;
 }
 
 /* modal */
@@ -1124,7 +1127,7 @@ function motoraAnswer(raw){const rem=parseReminder(raw);
   if(has('funil','pipeline','etapa','andamento','em aberto','negocia')){const op=byWho(openLeads());
     return `🔎 Funil${wTxt} agora: <b>${op.length} leads em aberto</b>, ${brl(op.reduce((a,l)=>a+ +l.value,0))}/mês em negociação.${ul(STAGES.filter(s=>!['support','lost'].includes(s[0])).map(s=>{const a=op.filter(l=>l.stage===s[0]);return `${esc(s[1])}: <b>${a.length}</b>${a.length?' · '+brl(a.reduce((x,l)=>x+ +l.value,0)):''}`}))}`}
   // contagem por etapa citada
-  const st=STAGES.find(s=>q.includes(nrm(s[1]).split(' (')[0])||(s[0]==='trial'&&has('teste'))||(s[0]==='meeting'&&has('reuni'))||(s[0]==='proposal'&&has('proposta')));
+  const st=STAGES.find(s=>q.includes(nrm(s[1]).split(' (')[0])||(s[0]==='trial'&&has('teste'))||(s[0]==='meeting'&&has('reuni'))||(s[0]==='proposal'&&has('proposta'))||(s[0]==='contract'&&has('contrato')));
   if(st){const a=byWho(S.leads.filter(l=>l.stage===st[0]));return `<b>${a.length}</b> lead(s)${wTxt} em ${esc(st[1])}:${ul(a.slice(0,12).map(l=>`${lnk(l)} · ${brl(l.value)}${l.next?' · retorno '+whenTxt(l.next,l.nextTime):''}`))}${more(a,12)}`}
   // leads novos
   if(has('lead','entrou','entraram','novos','cadastr','contato')){const ls=byWho(S.leads.filter(l=>inP(dOf(l.created),p)));
