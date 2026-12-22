@@ -887,7 +887,7 @@ const expDay=e=>e.day||+e.date.slice(8,10); // dia da despesa fixa; e.day guarda
 function expOcc(mo){const out=[];S.expenses.forEach(e=>{if(e.recur==='monthly'){const sm=e.date.slice(0,7);if(sm<=mo&&(!e.until||mo<=e.until)&&!(e.skip||[]).includes(mo))out.push(Object.assign({},e,{date:dayIn(mo,expDay(e)),occ:mo}))}else if(e.date.startsWith(mo))out.push(e)});return out}
 function expRange(p){const ds=S.expenses.map(e=>e.date).sort();if(!ds.length)return [];let mo=(p.from>ds[0]?p.from:ds[0]).slice(0,7);const end=(p.to>today()?today():p.to).slice(0,7),out=[];
   for(let i=0;mo<=end&&i<240;i++,mo=monthAdd(mo,1))out.push(...expOcc(mo));return out.filter(e=>e.date>=p.from&&e.date<=p.to+'~')}
-const expTag=e=>e.recur==='monthly'?'<span class="tag" style="background:#e9eef7;color:#1f3461" title="Despesa fixa: repete todo mês">🔁 fixa</span>':e.parc?`<span class="tag" style="background:#fff4e0;color:#9a5b00" title="Parcela">${e.parc}</span>`:'';
+const expTag=e=>e.recur==='monthly'||e.serie?'<span class="tag" style="background:#e9eef7;color:#1f3461" title="Despesa fixa: repete todo mês">🔁 fixa</span>':e.parc?`<span class="tag" style="background:#fff4e0;color:#9a5b00" title="Parcela">${e.parc}</span>`:'';
 function toggleRep(){const on=document.getElementById('e_rep').checked;document.getElementById('e_repbox').style.display=on?'block':'none';
   const k=(document.querySelector('input[name=e_kind]:checked')||{}).value;document.getElementById('e_parc').style.display=on&&k==='parc'?'flex':'none'}
 function openExpense(){
@@ -919,46 +919,82 @@ function expPaidBtn(e,mo){const p=expPaid(e,mo),t=p?'Paga (marcada em '+fmt(p)+'
 function toggleExpPaid(id,mo){const e=S.expenses.find(x=>x.id===id);if(!e)return;
   const p=Object.assign({},e.paid);if(p[mo])delete p[mo];else p[mo]=today();e.paid=p;
   log(`${p[mo]?'marcou como paga':'desmarcou como paga'} a despesa “${e.desc}” (${monthName(mo)})`);save();render();toast(p[mo]?'👍🏿 Despesa paga':'Despesa voltou para não paga')}
-/* Editar despesa. Na fixa e na parcelada a pessoa escolhe o alcance, e só os campos alterados são aplicados aos outros meses/parcelas.
-   Fixa: "só este mês" vira uma despesa avulsa no lugar daquele mês; "em diante" encerra a série antiga e abre outra, sem mexer no passado. */
+/* Edição e exclusão em série.
+   Uma despesa fixa pode ter vários trechos: cada "estas e as próximas" encerra o trecho atual no mês anterior e abre outro.
+   "Apenas esta" troca aquele mês por uma ocorrência própria (e.serie + e.occMo = mês a que ela pertence, mesmo se a data for para outro mês).
+   Tudo que nasceu da mesma despesa fixa tem o mesmo e.serie, então editar ou excluir "as próximas" alcança também trechos e exceções seguintes.
+   Parceladas usam e.grp e o número da parcela. Só os campos alterados são aplicados às demais; o que vem antes nunca muda. */
+const serieOf=e=>e.serie||(e.recur?e.id:'');
+const parcN=e=>parseInt(e.parc)||0;
+const occMonth=(e,mo)=>e.recur?mo:e.occMo||e.date.slice(0,7);
+function expMove(e,date){const a=e.date.slice(0,7),b=date.slice(0,7),p=(e.paid||{})[a];e.date=date;if(a!==b&&e.paid)e.paid=p?{[b]:p}:{}}
+/* corta a série no mês B: devolve só as despesas que valem de B em diante */
+function serieFrom(e,B){const sid=serieOf(e),keep=(o,f)=>Object.fromEntries(Object.entries(o||{}).filter(([m])=>f(m))),out=[];
+  S.expenses.filter(x=>serieOf(x)===sid).forEach(x=>{
+    if(!x.recur){if(x.occMo>=B)out.push(x);return}
+    if(x.date.slice(0,7)>=B){out.push(x);return}
+    if(x.until&&x.until<B)return;
+    const day=expDay(x),n=Object.assign({},x,{id:uid(),serie:sid,date:dayIn(B,day),day,skip:(x.skip||[]).filter(m=>m>=B),paid:keep(x.paid,m=>m>=B)});
+    x.until=monthAdd(B,-1);x.skip=(x.skip||[]).filter(m=>m<B);x.paid=keep(x.paid,m=>m<B);S.expenses.push(n);out.push(n)});
+  return out}
+/* existe alguma ocorrência depois desta? (se não, nem pergunta o alcance) */
+function expHasNext(e,mo){if(e.grp)return S.expenses.some(x=>x.grp===e.grp&&parcN(x)>parcN(e));
+  const sid=serieOf(e),B=occMonth(e,mo);if(!sid)return false;
+  return S.expenses.some(x=>{if(serieOf(x)!==sid)return false;if(!x.recur)return x.occMo>B;if(!x.until)return true;
+    for(let m=x.date.slice(0,7)>B?x.date.slice(0,7):monthAdd(B,1);m<=x.until;m=monthAdd(m,1))if(!(x.skip||[]).includes(m))return true;return false})}
+/* ch: campos alterados (desc, amount, cat); date: nova data ou '' se não mudou; scope: 'one' | 'next' */
+function applyExpEdit(id,mo,ch,date,scope){const e=S.expenses.find(x=>x.id===id);if(!e)return false;
+  const B=occMonth(e,mo),day=date?+date.slice(8,10):0;
+  if(scope==='next'&&e.grp){const cur=e.date.slice(0,7),diff=date?(+date.slice(0,4)-+cur.slice(0,4))*12+ +date.slice(5,7)-+cur.slice(5,7):0;
+    S.expenses.filter(x=>x.grp===e.grp&&parcN(x)>=parcN(e)).forEach(x=>{Object.assign(x,ch);if(date)expMove(x,dayIn(monthAdd(x.date.slice(0,7),diff),day))});return true}
+  if(scope==='next'&&serieOf(e)){if(date&&date.slice(0,7)!==(e.recur?mo:e.date.slice(0,7)))return false;
+    serieFrom(e,B).forEach(x=>{Object.assign(x,ch);if(!date)return;if(x.recur)x.day=day;expMove(x,dayIn(x.date.slice(0,7),day))});return true}
+  if(e.recur){const p=(e.paid||{})[mo],d=date||dayIn(mo,expDay(e));
+    S.expenses.push(Object.assign({id:uid(),desc:e.desc,amount:e.amount,cat:e.cat},ch,{date:d,serie:serieOf(e),occMo:mo,paid:p?{[d.slice(0,7)]:p}:{}}));
+    e.skip=[...(e.skip||[]),mo];if(p){e.paid=Object.assign({},e.paid);delete e.paid[mo]}return true}
+  Object.assign(e,ch);if(date)expMove(e,date);return true}
+function applyExpDel(id,mo,k){const e=S.expenses.find(x=>x.id===id);if(!e)return false;let rm;
+  if(k==='one'){if(e.recur){e.skip=[...(e.skip||[]),mo];return true}rm=[e]}
+  else if(e.grp)rm=S.expenses.filter(x=>x.grp===e.grp&&(k==='all'||parcN(x)>=parcN(e)));
+  else rm=k==='all'?S.expenses.filter(x=>serieOf(x)===serieOf(e)):serieFrom(e,occMonth(e,mo));
+  const ids=new Set(rm.map(x=>x.id));S.expenses=S.expenses.filter(x=>!ids.has(x.id));return true}
+/* fim da edição em série */
 let expEd=null;
-function editExpense(id,mo){const src=S.expenses.find(x=>x.id===id),e=expOcc(mo).find(x=>x.id===id);if(!e)return;
+function editExpense(id,mo){const e=expOcc(mo).find(x=>x.id===id);if(!e)return;
   expEd={id,mo,desc:e.desc,amount:+e.amount,date:e.date,cat:e.cat};
-  const opts=src.recur?[['one','Só '+monthName(mo)],['next','De '+monthName(mo)+' em diante'],['all','Todos os meses']]:src.grp?[['one','Só esta parcela ('+e.parc+')'],['next','Esta e as próximas parcelas'],['all','Todas as parcelas']]:[];
-  document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Editar despesa</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
+  document.getElementById('modal').innerHTML=`<div id="e_form"><div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Editar despesa</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
   <label>Descrição</label><input id="e_desc" value="${esc(e.desc)}">
   <div class="two"><div><label>${e.parc?'Valor da parcela (R$)':'Valor (R$)'}</label><input id="e_amount" type="number" step="0.01" value="${+e.amount}"></div><div><label>Data</label><input id="e_date" type="date" value="${e.date}"></div></div>
   <label>Categoria</label><select id="e_cat">${[...new Set([...EXP_CATS,e.cat])].map(c=>`<option${c===e.cat?' selected':''}>${esc(c)}</option>`).join('')}</select>
-  ${opts.length?`<label>Aplicar a alteração em</label>${opts.map(([k,t],i)=>`<label class="rdl"><input type="radio" name="e_scope" value="${k}"${i?'':' checked'}> ${t}</label>`).join('')}`:''}
-  <div style="display:flex;gap:8px;margin-top:20px"><div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveExpenseEdit()">Salvar</button></div>`;
+  <div style="display:flex;gap:8px;margin-top:20px"><div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveExpenseEdit()">Salvar</button></div></div><div id="e_ask" style="display:none"></div>`;
   document.getElementById('mbg').classList.add('on')}
-function saveExpenseEdit(){const o=expEd,e=o&&S.expenses.find(x=>x.id===o.id);if(!e){closeM();toast('Esta despesa foi excluída');return}
-  const g=i=>document.getElementById(i).value,d=g('e_desc').trim(),a=parseFloat(g('e_amount')),date=g('e_date')||o.date,cat=g('e_cat'),k=(document.querySelector('input[name=e_scope]:checked')||{}).value||'one',mo=o.mo;
+function saveExpenseEdit(scope){const o=expEd,e=o&&S.expenses.find(x=>x.id===o.id);if(!e){closeM();toast('Esta despesa foi alterada ou excluída por outra pessoa');return}
+  const g=i=>document.getElementById(i).value,d=g('e_desc').trim(),a=parseFloat(g('e_amount')),date=g('e_date')||o.date,cat=g('e_cat');
   if(!d||!(a>0)){toast('Preencha descrição e valor');return}
-  if(k!=='one'&&date.slice(0,7)!==mo){toast('Para mudar o mês, escolha só '+(e.recur?'este mês':'esta parcela'));return}
   const ch={};if(d!==o.desc)ch.desc=d;if(a!==o.amount)ch.amount=a;if(cat!==o.cat)ch.cat=cat;
-  const moved=date!==o.date,day=+date.slice(8,10);
+  const moved=date!==o.date,newMo=date.slice(0,7)!==o.date.slice(0,7);
   if(!Object.keys(ch).length&&!moved){closeM();return}
-  const pick=(p,f)=>Object.fromEntries(Object.entries(p||{}).filter(([m])=>f(m))),movePaid=p=>p&&p[mo]?{[date.slice(0,7)]:p[mo]}:{};
-  if(e.recur){const first=e.date.slice(0,7);
-    if(k==='one'){S.expenses.push(Object.assign({id:uid(),desc:e.desc,amount:e.amount,cat:e.cat},ch,{date,paid:movePaid(e.paid)}));e.skip=[...(e.skip||[]),mo];e.paid=pick(e.paid,m=>m!==mo)}
-    else if(k==='all'||mo<=first){Object.assign(e,ch);if(moved){e.day=day;e.date=dayIn(first,day)}}
-    else{const nd=moved?day:expDay(e);
-      S.expenses.push(Object.assign({},e,ch,{id:uid(),date:dayIn(mo,nd),day:nd,skip:(e.skip||[]).filter(m=>m>=mo),paid:pick(e.paid,m=>m>=mo)}));
-      e.until=monthAdd(mo,-1);e.skip=(e.skip||[]).filter(m=>m<mo);e.paid=pick(e.paid,m=>m<mo)}}
-  else if(k==='one'){Object.assign(e,ch);if(moved){e.date=date;e.paid=movePaid(e.paid)}}
-  else{const n=x=>parseInt(x.parc);S.expenses.filter(x=>x.grp===e.grp&&(k==='all'||n(x)>=n(e))).forEach(x=>{Object.assign(x,ch);if(moved)x.date=dayIn(x.date.slice(0,7),day)})}
-  log(`editou a despesa “${d}”`);save();closeM();render();toast(date.slice(0,7)!==mo?'✏️ Despesa movida para '+monthName(date.slice(0,7)):'✏️ Despesa atualizada')}
-function delExpense(id,mo){const e=S.expenses.find(x=>x.id===id);if(!e)return;
-  if(!e.recur&&!e.grp){if(!confirm('Excluir esta despesa?'))return;S.expenses=S.expenses.filter(x=>x.id!==id);save();render();return}
-  const opts=e.recur?[['one','Só a de '+monthName(mo)],['next','De '+monthName(mo)+' em diante (encerrar)'],['all','Todos os meses (apagar a despesa fixa)']]:[['one','Só esta parcela ('+e.parc+')'],['next','Esta e as próximas parcelas'],['all','Todas as parcelas']];
+  if(!scope&&expHasNext(e,o.mo)){askExpScope(e,o,ch,moved?date:'',newMo&&!e.grp);return}
+  if(!applyExpEdit(o.id,o.mo,ch,moved?date:'',scope||'one'))return;
+  log(`editou a despesa “${d}”${scope==='next'?' ('+(e.grp?'parcela '+e.parc:monthName(o.mo))+' em diante)':''}`);save();closeM();render();
+  toast(scope==='next'?'✏️ Esta e as próximas atualizadas':newMo?'✏️ Despesa movida para '+monthName(date.slice(0,7)):'✏️ Despesa atualizada')}
+function askExpScope(e,o,ch,date,onlyOne){const m=monthName(o.mo),box=document.getElementById('e_ask'),
+    diff=[ch.desc&&`${esc(o.desc)} → <b>${esc(ch.desc)}</b>`,ch.amount&&`${brl(o.amount)} → <b>${brl(ch.amount)}</b>`,date&&`${fmt(o.date)} → <b>${fmt(date)}</b>`,ch.cat&&`${esc(o.cat)} → <b>${esc(ch.cat)}</b>`].filter(Boolean).join('<br>'),
+    b=(k,t,s,off)=>`<button class="btn ghost" style="width:100%;margin-top:8px;text-align:left${off?';opacity:.5;cursor:not-allowed':''}"${off?' disabled':''} onclick="saveExpenseEdit('${k}')">${t}<div class="small" style="font-weight:400;color:var(--muted)">${s}</div></button>`;
+  box.innerHTML=`<h2 style="margin:0;font-size:18px">Quais alterar?</h2><div class="small" style="margin:6px 0 10px;line-height:1.6">${diff}</div>
+  ${b('one','Apenas esta',e.grp?'Só a parcela '+e.parc:'Só '+m)}
+  ${b('next','Estas e as próximas',onlyOne?'Para mudar o mês, só dá para alterar esta':(e.grp?'Da parcela '+e.parc+' em diante':'De '+m+' em diante')+'. O que veio antes não muda',onlyOne)}
+  <div style="display:flex;margin-top:16px"><div class="sp"></div><button class="btn ghost" onclick="expBack()">Voltar</button></div>`;
+  document.getElementById('e_form').style.display='none';box.style.display='block'}
+function expBack(){document.getElementById('e_ask').style.display='none';document.getElementById('e_form').style.display='block'}
+function delExpense(id,mo){const e=S.expenses.find(x=>x.id===id);if(!e)return;const fx=!!serieOf(e);
+  if(!fx&&!e.grp){if(!confirm('Excluir esta despesa?'))return;S.expenses=S.expenses.filter(x=>x.id!==id);save();render();return}
+  const opts=fx?[['one','Só a de '+monthName(mo)],['next','De '+monthName(mo)+' em diante (encerrar)'],['all','Todos os meses (apagar a despesa fixa)']]:[['one','Só esta parcela ('+e.parc+')'],['next','Esta e as próximas parcelas'],['all','Todas as parcelas']];
   document.getElementById('modal').innerHTML=`<div style="display:flex;align-items:center"><h2 style="margin:0;font-size:18px">Excluir “${esc(e.desc)}”</h2><div class="sp"></div><button onclick="closeM()" style="font-size:22px">×</button></div>
-  <div class="small" style="color:var(--muted);margin:6px 0 10px">${e.recur?'Esta é uma despesa fixa, que se repete todo mês.':'Esta despesa é parcelada.'} O que você quer excluir?</div>
+  <div class="small" style="color:var(--muted);margin:6px 0 10px">${fx?'Esta é uma despesa fixa, que se repete todo mês.':'Esta despesa é parcelada.'} O que você quer excluir?</div>
   ${opts.map(([k,t])=>`<button class="btn ghost" style="width:100%;margin-top:6px;text-align:left" onclick="delExpenseGo('${id}','${mo}','${k}')">${t}</button>`).join('')}`;
   document.getElementById('mbg').classList.add('on')}
-function delExpenseGo(id,mo,k){const e=S.expenses.find(x=>x.id===id);if(!e)return;
-  if(e.recur){if(k==='one'){e.skip=[...(e.skip||[]),mo]}else if(k==='next'){const u=monthAdd(mo,-1);if(u<e.date.slice(0,7))S.expenses=S.expenses.filter(x=>x.id!==id);else e.until=u}else S.expenses=S.expenses.filter(x=>x.id!==id)}
-  else{if(k==='one')S.expenses=S.expenses.filter(x=>x.id!==id);else if(k==='next')S.expenses=S.expenses.filter(x=>!(x.grp===e.grp&&x.date>=e.date));else S.expenses=S.expenses.filter(x=>x.grp!==e.grp)}
+function delExpenseGo(id,mo,k){const e=S.expenses.find(x=>x.id===id);if(!e||!applyExpDel(id,mo,k))return;
   log(`excluiu a despesa “${e.desc}”`);save();closeM();render()}
 
 function vInadimplencia(){
@@ -1059,7 +1095,7 @@ function exportAll(silent){
     {name:'anotacoes.csv',data:toCSV(['id_lead','empresa','ordem','data_hora','autor','texto','retorno_data','retorno_hora','editado_em'],notes.map(({l,n},i)=>[l.id,l.name,(l.timeline.indexOf(n)+1),dtTxt(n.t),member(n.by).name,n.text,n.next||'',n.time||'',dtTxt(n.editedAt)]))},
     {name:'tarefas.csv',data:toCSV(['id','titulo','categoria','prioridade','prazo','status','responsavel','descricao','criada_em','concluida_em'],(S.tasks||[]).map(t=>[t.id,t.title,t.cat,t.pri,t.due||'',t.status,member(t.who).name,t.desc||'',dtTxt(t.created),dtTxt(t.doneAt)]))},
     {name:'financeiro_mensalidades.csv',data:toCSV(['cliente','mes','vencimento','valor','status','pago_em'],ch.map(c=>[c.sale.client,c.month,c.due,String(c.value).replace('.',','),c.paid?'Pago':c.late?'Atrasado':'Pendente',c.paid?c.paid.paidAt:'']))},
-    {name:'financeiro_despesas.csv',data:toCSV(['data','descricao','categoria','valor','tipo','repete_ate'],(S.expenses||[]).map(e=>[e.date,e.desc,e.cat,String(e.amount).replace('.',','),e.recur?'Fixa mensal':e.parc?'Parcela '+e.parc:'Avulsa',e.recur?(e.until||'sem fim'):'']))},
+    {name:'financeiro_despesas.csv',data:toCSV(['data','descricao','categoria','valor','tipo','repete_ate'],(S.expenses||[]).map(e=>[e.date,e.desc,e.cat,String(e.amount).replace('.',','),e.recur?'Fixa mensal':e.serie?'Fixa (só este mês)':e.parc?'Parcela '+e.parc:'Avulsa',e.recur?(e.until||'sem fim'):'']))},
     {name:'vendas.csv',data:toCSV(['id','cliente','plano','valor_mensal','inicio','origem','vendedor','status','cancelado_em'],(S.sales||[]).map(s=>[s.id,s.client,(PLANS[s.plan]||[s.plan])[0],String(s.value).replace('.',','),s.date,s.origin||'',member(s.who).name,s.status==='active'?'Ativo':'Cancelado',s.canceledAt||'']))}];
   const used={};leads.forEach(l=>{let n=slug(l.name);if(used[n])n+='-'+l.id;used[n]=1;files.push({name:'leads/'+n+'.html',data:leadHtml(l)})});
   const cnt=`${leads.length} leads, ${notes.length} anotações, ${(S.tasks||[]).length} tarefas, ${(S.sales||[]).length} vendas, ${(S.expenses||[]).length} despesas`;

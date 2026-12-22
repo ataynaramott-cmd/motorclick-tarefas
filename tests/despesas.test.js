@@ -1,0 +1,60 @@
+/* Regras de edição em série das despesas. Rodar: node --test
+   Carrega o trecho de regras direto do index.html, então testa o mesmo código que vai para o ar. */
+const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),vm=require('vm');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+const between=(a,b)=>{const i=html.indexOf(a),j=html.indexOf(b,i);assert.ok(i>=0&&j>i,'trecho não encontrado: '+a);return html.slice(i,j)};
+const line=a=>between(a,'\n');
+const CODE=[line('const iso='),line('const monthAdd='),between('const dayIn=','const expTag='),line('const expPaid='),between('const serieOf=','/* fim da edição em série */')].join('\n');
+
+function app(expenses){let n=0;const c=vm.createContext({S:{expenses},uid:()=>'n'+(++n),today:()=>'2026-12-22'});
+  vm.runInContext(CODE+'\nObject.assign(globalThis,{expOcc,expRange,expPaid,expHasNext,applyExpEdit,applyExpDel})',c);
+  c.list=mo=>Array.from(c.expOcc(mo),e=>`${e.desc} ${e.amount} ${e.date}${c.expPaid(e,mo)?' paga':''}`).sort();
+  c.total=mo=>c.expOcc(mo).reduce((a,e)=>a+ +e.amount,0);
+  c.id=(mo,d)=>c.expOcc(mo).find(e=>!d||e.desc===d).id;
+  c.edit=(mo,ch,date,scope)=>c.applyExpEdit(c.id(mo),mo,ch,date,scope);return c}
+const amazon=(x={})=>app([{id:'a',desc:'Amazon',amount:350,date:'2026-09-10',cat:'Ferramentas',recur:'monthly',until:'',skip:[],paid:{'2026-09':'2026-09-10','2026-10':'2026-10-10'},...x}]);
+const parcelas=()=>app([1,2,3,4].map(i=>({id:'p'+i,desc:'Note',amount:100,date:`2026-${String(8+i).padStart(2,'0')}-26`,cat:'Outros',grp:'g',parc:i+'/4',...(i<3?{paid:{[`2026-${String(8+i).padStart(2,'0')}`]:'2026-10-01'}}:{})})));
+
+test('apenas esta: muda só o mês escolhido',()=>{const c=amazon();c.edit('2026-11',{amount:400},'','one');
+  assert.deepEqual(['2026-10','2026-11','2026-12'].map(c.total),[350,400,350]);assert.equal(c.list('2026-11').length,1)});
+test('apenas esta: mantém o pago do próprio mês',()=>{const c=amazon();c.edit('2026-10',{amount:400},'','one');
+  assert.deepEqual(c.list('2026-10'),['Amazon 400 2026-10-10 paga']);assert.deepEqual(c.list('2026-09'),['Amazon 350 2026-09-10 paga'])});
+test('estas e as próximas: 350 vira 400 e o passado fica intacto',()=>{const c=amazon();c.edit('2026-12',{amount:400},'','next');
+  assert.deepEqual(['2026-09','2026-10','2026-11','2026-12','2027-01','2028-06'].map(c.total),[350,350,350,400,400,400]);
+  assert.deepEqual(c.list('2026-09'),['Amazon 350 2026-09-10 paga']);assert.deepEqual(c.list('2026-10'),['Amazon 350 2026-10-10 paga'])});
+test('os totais por período acompanham a edição',()=>{const c=amazon();c.edit('2026-11',{amount:400},'','next');
+  assert.equal(c.expRange({from:'2026-09-01',to:'2026-12-31'}).reduce((a,e)=>a+e.amount,0),350+350+400+400)});
+test('estas e as próximas a partir do primeiro mês não cria sobra',()=>{const c=amazon();c.edit('2026-09',{amount:400},'','next');
+  assert.equal(c.S.expenses.length,1);assert.equal(c.total('2026-09'),400);assert.deepEqual(c.list('2026-10'),['Amazon 400 2026-10-10 paga'])});
+test('nova edição em série alcança trechos e exceções seguintes',()=>{const c=amazon();c.edit('2026-12',{amount:400},'','next');c.edit('2027-02',{amount:999},'','one');
+  c.edit('2026-11',{amount:450},'','next');assert.deepEqual(['2026-10','2026-11','2026-12','2027-01','2027-02','2027-03'].map(c.total),[350,450,450,450,450,450])});
+test('só o campo alterado vai para as próximas',()=>{const c=amazon();c.edit('2026-12',{amount:400},'','next');c.edit('2026-11',{desc:'AWS'},'','next');
+  assert.deepEqual(c.list('2026-11'),['AWS 350 2026-11-10']);assert.deepEqual(c.list('2026-12'),['AWS 400 2026-12-10']);assert.deepEqual(c.list('2026-10'),['Amazon 350 2026-10-10 paga'])});
+test('editar em série a partir de um mês já alterado sozinho',()=>{const c=amazon();c.edit('2026-11',{amount:400},'','one');c.edit('2026-11',{amount:500},'','next');
+  assert.deepEqual(['2026-10','2026-11','2026-12'].map(c.total),[350,500,500]);assert.equal(c.list('2026-11').length,1)});
+test('mês excluído continua excluído depois da edição em série',()=>{const c=amazon({skip:['2027-01']});c.edit('2026-12',{amount:400},'','next');
+  assert.deepEqual(['2026-12','2027-01','2027-02'].map(c.total),[400,0,400])});
+test('série encerrada respeita o fim',()=>{const c=amazon({until:'2026-12'});c.edit('2026-11',{amount:400},'','next');
+  assert.deepEqual(['2026-10','2026-11','2026-12','2027-01'].map(c.total),[350,400,400,0])});
+test('mudança de dia vale dali em diante',()=>{const c=amazon();c.edit('2026-12',{},'2026-12-20','next');
+  assert.deepEqual(c.list('2026-11'),['Amazon 350 2026-11-10']);assert.deepEqual(c.list('2027-01'),['Amazon 350 2027-01-20'])});
+test('dia 31 não se perde ao editar em fevereiro',()=>{const c=amazon({date:'2026-01-31',paid:{}});c.edit('2026-02',{amount:400},'','next');
+  assert.deepEqual(c.list('2026-02'),['Amazon 400 2026-02-28']);assert.deepEqual(c.list('2026-03'),['Amazon 400 2026-03-31'])});
+test('apenas esta pode ir para outro mês sem duplicar',()=>{const c=amazon();c.edit('2026-10',{},'2026-11-02','one');
+  assert.deepEqual(c.list('2026-10'),[]);assert.deepEqual(c.list('2026-11'),['Amazon 350 2026-11-02 paga','Amazon 350 2026-11-10'])});
+test('fixa não troca de mês em série e nada muda',()=>{const c=amazon(),antes=JSON.stringify(c.S);
+  assert.equal(c.edit('2026-12',{amount:400},'2027-01-05','next'),false);assert.equal(JSON.stringify(c.S),antes)});
+test('parcelada: apenas esta e estas e as próximas',()=>{const c=parcelas();c.edit('2026-10',{amount:150},'','one');assert.deepEqual(['2026-09','2026-10','2026-11'].map(c.total),[100,150,100]);
+  c.edit('2026-11',{amount:200},'','next');assert.deepEqual(['2026-09','2026-10','2026-11','2026-12'].map(c.total),[100,150,200,200])});
+test('parcelada: adiar uma parcela empurra as seguintes e leva o pago junto',()=>{const c=parcelas();c.edit('2026-10',{},'2026-11-05','next');
+  assert.deepEqual(c.list('2026-09'),['Note 100 2026-09-26 paga']);assert.deepEqual(c.list('2026-10'),[]);
+  assert.deepEqual(c.list('2026-11'),['Note 100 2026-11-05 paga']);assert.deepEqual(c.list('2027-01'),['Note 100 2027-01-05'])});
+test('só pergunta o alcance quando existe próxima',()=>{let c=amazon();assert.equal(c.expHasNext(c.S.expenses[0],'2026-12'),true);
+  c=amazon({until:'2026-12'});assert.equal(c.expHasNext(c.S.expenses[0],'2026-12'),false);assert.equal(c.expHasNext(c.S.expenses[0],'2026-11'),true);
+  c=parcelas();assert.equal(c.expHasNext(c.S.expenses[3],'2026-12'),false);assert.equal(c.expHasNext(c.S.expenses[0],'2026-09'),true);
+  c=app([{id:'x',desc:'Avulsa',amount:1,date:'2026-12-01',cat:'Outros'}]);assert.equal(c.expHasNext(c.S.expenses[0],'2026-12'),false)});
+test('excluir em diante e excluir tudo alcançam a série inteira',()=>{let c=amazon();c.edit('2026-12',{amount:400},'','next');c.edit('2027-02',{amount:9},'','one');
+  c.applyExpDel(c.id('2026-11'),'2026-11','next');assert.deepEqual(['2026-09','2026-10','2026-11','2026-12','2027-02'].map(c.total),[350,350,0,0,0]);
+  c=amazon();c.edit('2026-12',{amount:400},'','next');c.applyExpDel(c.id('2026-12'),'2026-12','all');assert.equal(c.S.expenses.length,0)});
+test('excluir só um mês já alterado não faz o valor antigo voltar',()=>{const c=amazon();c.edit('2026-11',{amount:400},'','one');c.applyExpDel(c.id('2026-11'),'2026-11','one');
+  assert.deepEqual(['2026-10','2026-11','2026-12'].map(c.total),[350,0,350])});

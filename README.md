@@ -9,3 +9,5 @@ Plataforma de gestão da equipe MotorClick.
 
 Página única (`index.html`), sem build. Publicada via GitHub Pages.
 Os dados ficam salvos no navegador (localStorage); use Exportar/Importar para backup.
+
+Testes das regras de despesas (edição em série): `node --test`, sem instalar nada.
