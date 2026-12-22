@@ -659,7 +659,7 @@ function openLead(id){
   <div><label>Responsável</label><select id="l_who">${S.members.map(x=>`<option value="${x.id}" ${l.who===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div><label>Etapa</label><select id="l_stage">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
   <div><label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="${id?'n_date':'l_next'}" value="${l.next||''}" style="flex:1"><input type="time" id="${id?'n_time':'l_time'}" value="${l.nextTime||''}" style="width:130px"></div></div></div>
-  ${id?`<label>Histórico de contatos <span id="retnow" style="font-weight:600;color:#be185d;margin-left:6px">${l.next?'📅 Retorno marcado: '+whenTxt(l.next,l.nextTime):''}</span></label><div id="tl" class="tl">${tlHtml(l)}</div>
+  ${id?`<label>Histórico de contatos <span id="retnow" style="font-weight:600;color:#be185d;margin-left:6px">${l.next?'📅 Retorno marcado: '+whenTxt(l.next,l.nextTime):''}</span></label><div id="tl" class="tl" data-lead="${id}">${tlHtml(l)}</div>
   <div class="ncomp"><textarea id="n_text" rows="2" oninput="localStorage.setItem('mc-draft-${id}',this.value)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();addNote('${id}')}" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
   <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn sm" onclick="addNote('${id}')">+ Adicionar anotação</button></div></div>`
   :`<label>Primeira anotação</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…"></textarea>`}
@@ -1329,11 +1329,48 @@ const APP_URL=location.origin+location.pathname;
 function snap(){const o={},st={};COLL.forEach(k=>{o[k]={};(S[k]||[]).forEach(x=>{if(x&&typeof x==='object'){if(!x.id)x.id=uid();o[k][x.id]=JSON.stringify(x)}})});SETK.forEach(k=>st[k]=JSON.stringify(S[k]===undefined?null:S[k]));return [o,st]}
 function setSync(t,bad){const e=document.getElementById('syncSt');if(e){e.textContent=t;e.style.color=bad?'#fca5a5':'#a9badb'}}
 function cloudQueue(){if(!cloudUser)return;setSync('☁ Salvando…');clearTimeout(syncT);syncT=setTimeout(cloudPush,200)}
+/* Várias abas/computadores (mesmo com o mesmo login): cada gravação leva só o que mudou aqui.
+   - canon: compara dados sem depender da ordem dos campos (o banco devolve em outra ordem);
+   - merge3: parte do que está no banco e aplica por cima só os campos alterados nesta aba; anotações sempre somam;
+   - sent: o que esta aba acabou de enviar, para reconhecer o próprio eco no tempo real. */
+const canon=v=>Array.isArray(v)?'['+v.map(canon).join(',')+']':v&&typeof v==='object'?'{'+Object.keys(v).sort().map(k=>JSON.stringify(k)+':'+canon(v[k])).join(',')+'}':JSON.stringify(v===undefined?null:v);
+function merge3(k,remote,baseStr,local){const base=baseStr?JSON.parse(baseStr):{},out=JSON.parse(JSON.stringify(remote));
+  new Set([...Object.keys(base),...Object.keys(local)]).forEach(f=>{if(canon(local[f])!==canon(base[f])){if(f in local)out[f]=local[f];else delete out[f]}});
+  if(k!=='leads')return out;out.timeline=remote.timeline?JSON.parse(JSON.stringify(remote.timeline)):[];return mergeTimeline(out,local)}
+let sent={},subbed=false;
+function markSent(k,id,data){const q=sent[k+'/'+id]=sent[k+'/'+id]||[];q.push(canon(data));if(q.length>30)q.shift()}
+function isEcho(k,id,data){const q=sent[k+'/'+id];if(!q)return false;const i=q.indexOf(canon(data));if(i<0)return false;q.splice(0,i+1);return true}
+/* aplica um registro vindo do banco; devolve true se esta aba ainda tem algo a enviar dele */
+function applyRow(k,id,data){S[k]=S[k]||[];synced[k]=synced[k]||{};const i=S[k].findIndex(x=>x.id===id),was=synced[k][id];
+  if(i<0){k==='activity'?S[k].unshift(data):S[k].push(data);synced[k][id]=JSON.stringify(data);return false}
+  if(JSON.stringify(S[k][i])===was){S[k][i]=data;synced[k][id]=JSON.stringify(data);return false}
+  const out=merge3(k,data,was,S[k][i]),dirty=canon(out)!==canon(data);S[k][i]=out;synced[k][id]=JSON.stringify(dirty?data:out);return dirty}
+/* antes de regravar um registro que já existe, busca a versão atual e junta (cobre aba que ficou parada ou sem internet) */
+async function pullBeforePush(){const [o]=snap();let any=false;
+  for(const k of COLL){const was=synced[k]||{},ids=Object.keys(o[k]).filter(id=>was[id]&&was[id]!==o[k][id]);
+    for(let i=0;i<ids.length;i+=80){const {data,error}=await sb.from('items').select('id,data').eq('kind',k).in('id',ids.slice(i,i+80));if(error)throw error;
+      data.forEach(r=>{if((S[k]||[]).some(x=>x.id===r.id)&&canon(r.data)!==canon(JSON.parse(synced[k][r.id]||'null'))){applyRow(k,r.id,r.data);any=true}})}}
+  if(any){localStorage.setItem(KEY,JSON.stringify(S));refreshNotes();softRender()}}
+/* a conexão ao vivo caiu e voltou: relê o banco para não ficar com dados velhos na tela */
+async function resync(){if(syncing){setTimeout(resync,500);return}syncing=true;let dirty=false;
+  try{const before={};COLL.forEach(k=>before[k]=Object.keys(synced[k]||{}));const seen=new Set(),rows=[];
+    for(let f=0;;f+=1000){const {data,error}=await sb.from('items').select('kind,id,data').order('kind').order('id').range(f,f+999);if(error)throw error;rows.push(...data);if(data.length<1000)break}
+    sent={};rows.forEach(r=>{if(!COLL.includes(r.kind))return;seen.add(r.kind+'/'+r.id);const was=(synced[r.kind]||{})[r.id];
+      if(was&&!(S[r.kind]||[]).some(x=>x.id===r.id)){dirty=true;return} // excluído aqui e ainda não enviado
+      if(!was||canon(JSON.parse(was))!==canon(r.data))dirty=applyRow(r.kind,r.id,r.data)||dirty});
+    if(rows.length)COLL.forEach(k=>before[k].forEach(id=>{if(seen.has(k+'/'+id))return;const i=(S[k]||[]).findIndex(x=>x.id===id);
+      if(i>=0&&JSON.stringify(S[k][i])===synced[k][id])S[k].splice(i,1);if(i<0||!S[k].some(x=>x.id===id))delete synced[k][id]}));
+    localStorage.setItem(KEY,JSON.stringify(S));refreshNotes();softRender()}
+  catch(e){console.error(e);setTimeout(resync,5000)}
+  finally{syncing=false;if(dirty)cloudQueue()}}
+/* ficha do lead aberta: mostra na hora a anotação que chegou de fora (sem mexer em quem está corrigindo uma) */
+function refreshNotes(){const tl=document.getElementById('tl'),l=tl&&S.leads.find(x=>x.id===tl.dataset.lead);if(l&&!tl.querySelector('textarea'))tl.innerHTML=tlHtml(l)}
 async function cloudPush(){
   if(!cloudUser)return;if(syncing){cloudQueue();return}syncing=true;
-  try{const [o,st]=snap(),up=[],del={},ups=[];
+  try{await pullBeforePush();const [o,st]=snap(),up=[],del={},ups=[];
     COLL.forEach(k=>{const was=synced[k]||{};for(const id in o[k])if(was[id]!==o[k][id])up.push({kind:k,id,data:JSON.parse(o[k][id])});for(const id in was)if(!(id in o[k]))(del[k]=del[k]||[]).push(id)});
     SETK.forEach(k=>{if(syncedSet[k]!==st[k])ups.push({key:k,data:JSON.parse(st[k])})});
+    up.forEach(r=>markSent(r.kind,r.id,r.data));
     for(let i=0;i<up.length;i+=400){const {error}=await sb.from('items').upsert(up.slice(i,i+400));if(error)throw error}
     for(const k in del)for(let i=0;i<del[k].length;i+=200){const {error}=await sb.from('items').delete().eq('kind',k).in('id',del[k].slice(i,i+200));if(error)throw error}
     if(ups.length){const {error}=await sb.from('settings').upsert(ups);if(error)throw error}
@@ -1355,10 +1392,11 @@ async function cloudLoad(){
 }
 function applyRemote(p){
   const t=p.table,n=p.new||{},old=p.old||{};
-  if(p.eventType!=='DELETE'&&n.updated_by&&cloudUser&&n.updated_by===cloudUser.id&&t==='items')return;
-  if(t==='items'){const k=n.kind||old.kind,id=n.id||old.id;if(!COLL.includes(k))return;S[k]=S[k]||[];const i=S[k].findIndex(x=>x.id===id);synced[k]=synced[k]||{};
-    if(p.eventType==='DELETE'){if(i>=0)S[k].splice(i,1);delete synced[k][id]}
-    else{if(i>=0)S[k][i]=k==='leads'?mergeTimeline(n.data,S[k][i]):n.data;else k==='activity'?S[k].unshift(n.data):S[k].push(n.data);synced[k][id]=JSON.stringify(n.data)}}
+  if(t==='items'){const k=n.kind||old.kind,id=n.id||old.id;if(!COLL.includes(k))return;
+    if(p.eventType==='DELETE'){S[k]=S[k]||[];const i=S[k].findIndex(x=>x.id===id);if(i>=0)S[k].splice(i,1);if(synced[k])delete synced[k][id]}
+    else{if(isEcho(k,id,n.data))return;
+      if((synced[k]||{})[id]&&!(S[k]||[]).some(x=>x.id===id))return; // excluído aqui, a exclusão está a caminho
+      if(applyRow(k,id,n.data))cloudQueue();if(k==='leads')refreshNotes()}}
   else if(t==='settings'&&SETK.includes(n.key)){S[n.key]=n.data;syncedSet[n.key]=JSON.stringify(n.data)}
   localStorage.setItem(KEY,JSON.stringify(S));softRender()
 }
@@ -1409,7 +1447,7 @@ async function startCloud(user){
   document.getElementById('meSel').disabled=true;
   document.getElementById('cloudBox').style.display='block';document.getElementById('cloudMe').textContent=user.email;
   render();save();loadBackupInfo();
-  sb.channel('mc-sync').on('postgres_changes',{event:'*',schema:'public',table:'items'},applyRemote).on('postgres_changes',{event:'*',schema:'public',table:'settings'},applyRemote).subscribe();
+  sb.channel('mc-sync').on('postgres_changes',{event:'*',schema:'public',table:'items'},applyRemote).on('postgres_changes',{event:'*',schema:'public',table:'settings'},applyRemote).subscribe(st=>{if(st==='SUBSCRIBED'){if(subbed)resync();subbed=true}});
 }
 
 /* ---- Equipe e acessos: quem pode criar login ---- */
