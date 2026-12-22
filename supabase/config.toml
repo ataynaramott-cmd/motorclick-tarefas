@@ -1,0 +1,5 @@
+[functions.wa-webhook]
+verify_jwt = false
+
+[functions.wa-send]
+verify_jwt = true

@@ -71,6 +71,13 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary);box-shadow:0
 .pill.done{opacity:.45;text-decoration:line-through}
 html,body,button,a,.task,.nav{touch-action:manipulation}
 .tl{max-height:300px;overflow:auto;display:grid;gap:8px;background:#f5f5f5;border-radius:12px;padding:8px}
+.wa-msgs{height:260px;overflow:auto;display:flex;flex-direction:column;gap:6px;background:#eef3fb;border-radius:12px;padding:10px}
+.wa-m{max-width:78%;padding:8px 11px;border-radius:12px;font-size:14px;overflow-wrap:anywhere;background:#fff;align-self:flex-start}
+.wa-m.out{align-self:flex-end;background:#dbe7fb}
+.wa-t{font-size:11px;color:var(--muted);margin-top:3px}.wa-e{font-size:12px;color:var(--bad)}
+.wa-row{display:flex;gap:10px;align-items:center;width:100%;text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+.wa-row:hover{background:#f5f7fb}.wa-cut{display:block;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wa-n{background:var(--accent);color:#fff;border-radius:99px;font-size:12px;font-weight:700;padding:2px 8px}
 .note{background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px}
 .note .nh{display:flex;align-items:center;gap:7px;margin-bottom:4px}.note .nnum{font-size:11px;font-weight:700;color:var(--muted)}
 .note .nb{font-size:13.5px;line-height:1.45;white-space:normal}.note .nret{margin-top:6px;font-size:12px;font-weight:600;color:#be185d}
@@ -283,6 +290,7 @@ input,select,textarea{font-size:16px}
 <input type="file" id="file" accept=".json" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="whatsapp.js"></script>
 <script>
 const KEY='motorclick-tarefas-v1';
 let sb=null,cloudUser=null,synced={},syncedSet={},syncT=null,syncing=false,pendingRender=false;
@@ -633,7 +641,7 @@ function vLeads(){
   const tb=`<div class="top"><h1>Leads</h1><div class="sp"></div>
   <div class="seg"><button class="${lf.mode==='funil'?'on':''}" onclick="lf.mode='funil';render()">Funil</button><button class="${lf.mode==='tabela'?'on':''}" onclick="lf.mode='tabela';render()">Contatos</button><button class="${lf.mode==='perdas'?'on':''}" onclick="lf.mode='perdas';render()">Perdas</button></div>
   <div class="filters"><input id="lq" placeholder="Buscar lead" value="${esc(lf.q)}" style="width:140px"><select id="lw"><option value="">Todos</option>${S.members.map(m=>`<option value="${m.id}" ${lf.who===m.id?'selected':''}>${esc(m.name)}</option>`).join('')}</select><select id="lo"><option value="">Origens</option>${ORIGINS.map(o=>`<option ${lf.origin===o?'selected':''}>${o}</option>`).join('')}</select></div>
-  <button class="btn ghost" onclick="importLeads()">⬆ Importar</button><button class="btn" onclick="openLead()">+ Novo lead</button></div>`;
+  ${waBtnHtml()}<button class="btn ghost" onclick="importLeads()">⬆ Importar</button><button class="btn" onclick="openLead()">+ Novo lead</button></div>`;
   if(lf.mode==='perdas')return vPerdas(tb);
   if(lf.mode==='funil')return tb+`<div class="board6">${STAGES.map(([k,n,c])=>{const l=v.filter(x=>x.stage===k),tot=l.reduce((a,x)=>a+ +x.value,0);
     return `<div class="col lcol" data-stage="${k}"><h3><span class="dot" style="background:${c}"></span>${n}<em>${l.length}</em></h3><div class="sum">${brl(tot)}/mês</div><div class="cl">${l.map(lcard).join('')||'<div class="empty small">Arraste leads para cá</div>'}</div></div>`}).join('')}</div>`;
@@ -659,7 +667,7 @@ function openLead(id){
   <div><label>Responsável</label><select id="l_who">${S.members.map(x=>`<option value="${x.id}" ${l.who===x.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div>
   <div><label>Etapa</label><select id="l_stage">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></div>
   <div><label>Próximo retorno</label><div style="display:flex;gap:6px"><input type="date" id="${id?'n_date':'l_next'}" value="${l.next||''}" style="flex:1"><input type="time" id="${id?'n_time':'l_time'}" value="${l.nextTime||''}" style="width:130px"></div></div></div>
-  ${id?`<label>Histórico de contatos <span id="retnow" style="font-weight:600;color:#be185d;margin-left:6px">${l.next?'📅 Retorno marcado: '+whenTxt(l.next,l.nextTime):''}</span></label><div id="tl" class="tl" data-lead="${id}">${tlHtml(l)}</div>
+  ${id?`<div id="wa_box"></div><label>Histórico de contatos <span id="retnow" style="font-weight:600;color:#be185d;margin-left:6px">${l.next?'📅 Retorno marcado: '+whenTxt(l.next,l.nextTime):''}</span></label><div id="tl" class="tl" data-lead="${id}">${tlHtml(l)}</div>
   <div class="ncomp"><textarea id="n_text" rows="2" oninput="localStorage.setItem('mc-draft-${id}',this.value)" onkeydown="if((event.ctrlKey||event.metaKey)&&event.key==='Enter'){event.preventDefault();addNote('${id}')}" placeholder="Escreva uma anotação: ligou e não atendeu, demo marcada, o que o cliente disse…"></textarea>
   <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn sm" onclick="addNote('${id}')">+ Adicionar anotação</button></div></div>`
   :`<label>Primeira anotação</label><textarea id="l_notes" rows="3" placeholder="Dores, objeções, o que combinou…"></textarea>`}
@@ -667,7 +675,7 @@ function openLead(id){
   ${l.stage==='lost'&&l.lostReason?`<div class="small late" style="margin-top:8px">Perdido: ${esc(ctxName(l.lostCtx))}${l.lostStage?' (estava em '+stageName(l.lostStage)+')':''} · Motivo: ${esc(l.lostReason)}${l.lostNote?' · '+esc(l.lostNote):''}</div>`:''}
   <div style="display:flex;gap:8px;margin-top:20px">${id?`<button class="btn ghost" style="color:var(--bad)" onclick="delLead('${id}')">Excluir</button>${cloudUser?`<button class="btn ghost" onclick="openVersions('${id}')">🕘 Versões</button>`:''}`:''}<div class="sp"></div><button class="btn ghost" onclick="closeM()">Cancelar</button><button class="btn" onclick="saveLead('${id||''}')">Salvar</button></div>`;
   document.getElementById('mbg').classList.add('on');
-  if(id){const dr=localStorage.getItem('mc-draft-'+id);if(dr)document.getElementById('n_text').value=dr}
+  if(id){const dr=localStorage.getItem('mc-draft-'+id);if(dr)document.getElementById('n_text').value=dr;waMount(id)}
   setTimeout(()=>document.getElementById(id?'n_text':'l_name').focus(),50);
 }
 function saveLead(id){
@@ -1446,7 +1454,7 @@ async function startCloud(user){
   if(!document.querySelector('.nav[data-v="'+view+'"]')){view='painel';history.replaceState(null,'',APP_URL+'#painel')}
   document.getElementById('meSel').disabled=true;
   document.getElementById('cloudBox').style.display='block';document.getElementById('cloudMe').textContent=user.email;
-  render();save();loadBackupInfo();
+  render();save();loadBackupInfo();waInit();
   sb.channel('mc-sync').on('postgres_changes',{event:'*',schema:'public',table:'items'},applyRemote).on('postgres_changes',{event:'*',schema:'public',table:'settings'},applyRemote).subscribe(st=>{if(st==='SUBSCRIBED'){if(subbed)resync();subbed=true}});
 }
 
