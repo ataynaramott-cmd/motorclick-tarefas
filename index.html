@@ -471,6 +471,17 @@ const stageName=k=>(STAGES.find(s=>s[0]===k)||[,k])[1];
 const stageColor=k=>(STAGES.find(s=>s[0]===k)||[,,'#999'])[2];
 const brl=n=>'R$ '+(+n||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const waNum=p=>{const d=String(p).replace(/\D/g,'');return d.length<=11?'55'+d:d};
+/* No computador, abre a conversa direto no aplicativo do WhatsApp, sem criar aba no navegador.
+   Se o aplicativo não assumir a tela (não instalado), oferece o WhatsApp Web. No celular, segue o link wa.me normal. */
+function waOpen(ev,a){ev.stopPropagation();
+  if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)||ev.ctrlKey||ev.metaKey||ev.shiftKey)return;
+  ev.preventDefault();const u=new URL(a.href),q='phone='+u.pathname.slice(1)+(u.search?'&'+u.search.slice(1):'');
+  let left=false;const gone=()=>{left=true};window.addEventListener('blur',gone,{once:true});
+  location.href='whatsapp://send?'+q;
+  clearTimeout(waOpen.h);waOpen.h=setTimeout(()=>{window.removeEventListener('blur',gone);if(!left)waFallback('https://web.whatsapp.com/send?'+q)},2500)}
+function waFallback(url){const t=document.getElementById('toast');toast('O WhatsApp não abriu? ');clearTimeout(toast.h);
+  const a=document.createElement('a');a.href=url;a.target='mc-whatsapp';a.textContent='Abrir no WhatsApp Web';a.style.cssText='color:#fff;text-decoration:underline;pointer-events:auto';
+  a.onclick=()=>t.classList.remove('on');t.appendChild(a);toast.h=setTimeout(()=>{t.classList.remove('on');a.remove()},8000)}
 const hoursSince=ts=>Math.floor((Date.now()-ts)/36e5);
 let lf={q:'',who:'',origin:'',mode:'funil'};
 const collapsed={};
@@ -630,7 +641,7 @@ function vLeads(){
   ${v.map(l=>`<tr style="--c:${stageColor(l.stage)}"><td class="tt" onclick="openLead('${l.id}')">${esc(l.name)}${leadAlert(l)?`<div class="late small">⚠ ${leadAlert(l)}</div>`:''}${l.stage==='lost'&&l.lostReason?`<div class="small late">✖ ${esc(l.lostReason)}</div>`:''}</td><td>${esc(l.contact)}</td><td>${stars(l)}</td><td><span class="tag">${esc(l.origin)}</span></td><td>${PLANS[l.plan][0]}</td><td><b>${brl(l.value)}</b></td><td>${avatar(l.who)}</td>
   <td><select class="pill" style="background:${stageColor(l.stage)}" onchange="moveLead('${l.id}',this.value)">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></td>
   <td><input type="date" value="${l.next||''}" onchange="S.leads.find(x=>x.id==='${l.id}').next=this.value;save();render()"></td>
-  <td>${l.phone?`<a href="https://wa.me/${waNum(l.phone)}" target="_blank" title="WhatsApp">💬</a>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">Nenhum lead ainda. Clique em “+ Novo lead” ou “Importar”.</td></tr>'}</tbody></table>`;
+  <td>${l.phone?`<a href="https://wa.me/${waNum(l.phone)}" target="_blank" title="WhatsApp" onclick="waOpen(event,this)">💬</a>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">Nenhum lead ainda. Clique em “+ Novo lead” ou “Importar”.</td></tr>'}</tbody></table>`;
 }
 function bindLeadDnd(){
   let id=null;
@@ -924,7 +935,7 @@ function vInadimplencia(){
   ${rows.map(r=>{const ph=salePhone(r.s),c=r.d>30?'#991b1b':r.d>7?'#ef4444':'#f59e0b';
     return `<tr style="--c:${c}"><td class="tt">${esc(r.s.client)}${r.s.status==='canceled'?' <span class="small" style="color:var(--muted)">(cancelado)</span>':''}</td>
     <td>${r.cs.map(x=>`<span class="tag" style="margin-right:4px">${fmt(x.due)}</span>`).join('')}</td><td><b>${brl(r.tot)}</b></td><td><b style="color:${c}">${r.d} dias</b></td><td>${avatar(r.s.who)}</td>
-    <td>${ph?`<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="https://wa.me/${waNum(ph)}?text=${chargeMsg(r.s,r.cs)}">💬 WhatsApp</a>`:`<button class="btn sm ghost" onclick="setSalePhone('${r.s.id}')">+ Telefone</button>`}</td>
+    <td>${ph?`<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="https://wa.me/${waNum(ph)}?text=${chargeMsg(r.s,r.cs)}" onclick="waOpen(event,this)">💬 WhatsApp</a>`:`<button class="btn sm ghost" onclick="setSalePhone('${r.s.id}')">+ Telefone</button>`}</td>
     <td><button class="btn sm" onclick="payCharge('${r.s.id}','${r.cs[0].month}')">Pagou ${fmt(r.cs[0].due)}</button></td></tr>`}).join('')||'<tr><td colspan="7" class="empty">Nenhum cliente em atraso. 🎉</td></tr>'}</tbody></table>`;
 }
 function setSalePhone(id){const s=S.sales.find(x=>x.id===id);const p=prompt('WhatsApp de '+s.client+' (com DDD):',salePhone(s));if(p!=null){s.phone=p.trim();save();render()}}
@@ -967,7 +978,7 @@ function filaRow(l,late){const last=(l.timeline||[]).slice(-1)[0];
   return `<div class="frow ${late?'flate':''}" onclick="openLead('${l.id}')"><div class="fh">${l.nextTime||'—'}${l.next!==filaDay?`<div class="small">${fmt(l.next)}</div>`:''}</div>
   <div style="flex:1;min-width:0"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>${esc(l.name)}</b><span class="tag" style="background:${stageColor(l.stage)}22;color:${stageColor(l.stage)}">${stageName(l.stage)}</span>${l.contact?`<span class="small" style="color:var(--muted)">👤 ${esc(l.contact)}</span>`:''}</div>
   <div class="small" style="color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${last?'📝 '+esc(last.text):'Sem anotações'}</div></div>
-  ${avatar(l.who)}${l.phone?`<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="https://wa.me/${waNum(l.phone)}" onclick="event.stopPropagation()">💬</a>`:''}</div>`}
+  ${avatar(l.who)}${l.phone?`<a class="btn sm ghost" style="text-decoration:none" target="_blank" href="https://wa.me/${waNum(l.phone)}" title="WhatsApp" onclick="waOpen(event,this)">💬</a>`:''}</div>`}
 function vFila(){const all=openLeads(),day=all.filter(l=>l.next===filaDay).sort((a,b)=>(a.nextTime||'99').localeCompare(b.nextTime||'99'));
   const late=filaDay===today()?all.filter(l=>l.next&&l.next<today()).sort((a,b)=>(a.next+(a.nextTime||'')).localeCompare(b.next+(b.nextTime||''))):[];
   const isT=filaDay===today(),lbl=isT?'Hoje':filaDay===addDays(1)?'Amanhã':new Date(filaDay+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
