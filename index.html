@@ -103,12 +103,12 @@ aside{position:sticky}.vlights{position:absolute;right:5px;top:22px;width:8px;di
 #splash .sp-bar{width:190px;height:4px;border-radius:9px;background:#ffffff26;margin:18px auto 10px;overflow:hidden}#splash .sp-bar i{display:block;height:100%;width:40%;background:#fff;border-radius:9px;animation:load 1.1s ease-in-out infinite}
 #splash .sp-txt{font-size:13px;color:#c7d2e6;text-align:center}
 @keyframes load{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-.task.lc{padding:6px 8px;margin-bottom:5px;border-radius:8px}
+.task.lc{padding:7px 10px;margin-bottom:5px;border-radius:8px}
 .lcn{display:block;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lc1{display:flex;gap:6px;align-items:baseline}.lcv{font-size:11.5px;white-space:nowrap;color:var(--fg)}.lcc{flex:1;min-width:0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lcr{font-size:11px;color:var(--muted);line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lcr.late{color:var(--bad)}
-.lc2{display:flex;align-items:center;gap:4px;margin-top:3px}
-.lcs{flex:1;display:flex;align-items:center;font-size:10.5px;line-height:1;color:#d4d4d4;white-space:nowrap}.lcs i{font-style:normal}.lcs i.on{color:#f59e0b}.lcs em{font-style:normal;font-size:11.5px;font-weight:700;color:var(--fg);margin-left:3px}
+.lc2{display:flex;align-items:center;gap:8px;margin-top:5px;padding-top:5px;border-top:1px solid #f0f0f0}
+.lcs{flex:1;display:flex;align-items:center;font-size:17px;line-height:1;color:#d4d4d4;white-space:nowrap}.lcs i{font-style:normal}.lcs i.on{color:#f59e0b}.lcs em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--fg);margin-left:5px}.tcall{display:flex;align-items:center;gap:10px}
 .lci{flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--accent);text-decoration:none}.lci:hover{background:#eef2f9;border-color:var(--accent)}
 .lci svg{width:15px;height:15px;fill:currentColor;display:block}.lci.wa{color:#fff;background:#15803d;border-color:#15803d}.lci.wa:hover{background:#166534}
 .lci.wa.no{color:#9aa1ad;background:#fff;border:1px dashed #b6bcc8}.lci.wa.no:hover{color:var(--fg);border-color:var(--muted)}
@@ -154,7 +154,7 @@ h2{font-size:15px;font-weight:700;margin-bottom:12px}
 aside{overflow-y:auto}.nav{padding:8px 12px}
 .sec{font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:#6b6b6b;padding:12px 12px 4px;font-weight:600}
 .seg{display:flex;background:#e5e5e5;border-radius:10px;padding:3px}.seg button{padding:6px 14px;border-radius:8px;font-weight:600;color:#525252}.seg button.on{background:#fff;color:var(--fg);box-shadow:0 1px 3px #0002}
-.board6{display:grid;grid-template-columns:repeat(9,minmax(184px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}
+.board6{display:grid;grid-template-columns:repeat(9,minmax(236px,1fr));gap:12px;overflow-x:auto;padding-bottom:10px}
 @media (min-width:761px){.board.fix,.board6.fix{grid-template-rows:100%;overflow-y:hidden;align-items:stretch}.fix>.col{display:flex;flex-direction:column;min-height:0;height:100%}
 .fix .cl{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px 8px}}
 .board,.board6,.cl{scrollbar-width:thin;scrollbar-color:#93a5c8 transparent}
@@ -225,7 +225,7 @@ input,select,textarea{font-size:16px}
 .card{padding:14px}
 .board,.board6{display:flex;scroll-snap-type:x mandatory;gap:10px;margin:0 -14px;padding:0 14px 10px}
 .board .col,.board6 .col{flex:0 0 84vw;scroll-snap-align:center}
-.lc2{gap:10px;margin-top:6px}.lcs,.lcs em{font-size:16px}.lci{width:42px;height:42px}.lci svg{width:21px;height:21px}.mv{display:block;width:100%;margin-top:8px;font-size:13px;padding:7px}
+.lc2{gap:10px;margin-top:6px}.lcs{font-size:22px}.lcs em{font-size:16px}.lci{width:42px;height:42px}.lci svg{width:21px;height:21px}.mv{display:block;width:100%;margin-top:8px;font-size:13px;padding:7px}
 .task{cursor:default}
 .cal{gap:3px}.day{min-height:54px;padding:4px}.day b{font-size:11px}.pill{font-size:0;height:5px;padding:0;margin-top:2px}.cal .h{font-size:10px;padding:2px}
 .tbl{display:block;overflow-x:auto;white-space:nowrap}.tbl .tt{white-space:normal;min-width:190px}
@@ -568,10 +568,11 @@ function setAttempts(id,i){const l=S.leads.find(x=>x.id===id);if(!l)return;
   l.attempts=n;save();render();
   document.querySelectorAll(`#modal .stars[data-l="${id}"]`).forEach(e=>e.outerHTML=stars(l));
 }
-/* No card do funil as estrelas só mostram a contagem; quem registra é o botão de telefone, de 1 em 1 e com Desfazer.
-   A correção manual continua na ficha do lead e na lista de Contatos. */
+/* No card do funil e na lista de Contatos as estrelas só mostram a contagem; quem registra é o botão de telefone, de 1 em 1 e com Desfazer.
+   A correção manual fica só na ficha do lead. */
 function starsCard(l){const n=l.attempts||0;
   return `<span class="lcs" title="Tentativas de contato: ${n} de 5">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}">★</i>`).join('')}<em>${n}/5</em></span>`}
+function callBtn(l){return `<button class="lci" title="Registrar uma ligação" aria-label="Registrar uma ligação" onclick="event.stopPropagation();addCall('${l.id}')">${TEL_ICON}</button>`}
 function addCall(id){const l=S.leads.find(x=>x.id===id);if(!l)return;
   if(addCall.id===id&&Date.now()-addCall.t<1000)return;  // clique duplo conta uma ligação só
   const n=l.attempts||0,touch=l.lastTouch;if(n>=5){toast('Este lead já tem 5 de 5 ligações');return}
@@ -648,7 +649,7 @@ function lcard(l){
   <b class="lcn" title="${esc(l.name)}">${esc(l.name)}</b>
   <div class="lc1"><span class="lcc">${esc(l.contact)}</span><b class="lcv">${brl(l.value)}</b></div>
   ${al?`<div class="lcr late">⚠ ${al}</div>`:ret?`<div class="lcr">⏭ Retorno: ${ret}</div>`:''}${l.stage==='lost'&&l.lostReason?`<div class="lcr late">✖ ${esc(l.lostReason)}</div>`:''}
-  <div class="lc2">${starsCard(l)}${waCardBtn(l)}<button class="lci" title="Registrar uma ligação" aria-label="Registrar uma ligação" onclick="event.stopPropagation();addCall('${l.id}')">${TEL_ICON}</button></div>
+  <div class="lc2">${starsCard(l)}${waCardBtn(l)}${callBtn(l)}</div>
   <select class="mv" onclick="event.stopPropagation()" onchange="moveLead('${l.id}',this.value)">${STAGES.map(o=>`<option value="${o[0]}" ${l.stage===o[0]?'selected':''}>Mover: ${o[1]}</option>`).join('')}</select></div>`;
 }
 function vLeads(){
@@ -661,7 +662,7 @@ function vLeads(){
   if(lf.mode==='funil')return tb+`<div class="board6">${STAGES.map(([k,n,c])=>{const l=v.filter(x=>x.stage===k),tot=l.reduce((a,x)=>a+ +x.value,0);
     return `<div class="col lcol" data-stage="${k}"><h3><span class="dot" style="background:${c}"></span>${n}<em>${l.length}</em></h3><div class="sum">${brl(tot)}/mês</div><div class="cl">${l.map(lcard).join('')||'<div class="empty small">Arraste leads para cá</div>'}</div></div>`}).join('')}</div>`;
   return tb+`<table class="tbl"><thead><tr><th>Oficina</th><th>Contato</th><th>Tentativas</th><th>Origem</th><th>Plano</th><th>Valor/mês</th><th>Resp.</th><th>Etapa</th><th>Próxima ação</th><th></th></tr></thead><tbody>
-  ${v.map(l=>`<tr style="--c:${stageColor(l.stage)}"><td class="tt" onclick="openLead('${l.id}')">${esc(l.name)}${leadAlert(l)?`<div class="late small">⚠ ${leadAlert(l)}</div>`:''}${l.stage==='lost'&&l.lostReason?`<div class="small late">✖ ${esc(l.lostReason)}</div>`:''}</td><td>${esc(l.contact)}</td><td>${stars(l)}</td><td><span class="tag">${esc(l.origin)}</span></td><td>${PLANS[l.plan][0]}</td><td><b>${brl(l.value)}</b></td><td>${avatar(l.who)}</td>
+  ${v.map(l=>`<tr style="--c:${stageColor(l.stage)}"><td class="tt" onclick="openLead('${l.id}')">${esc(l.name)}${leadAlert(l)?`<div class="late small">⚠ ${leadAlert(l)}</div>`:''}${l.stage==='lost'&&l.lostReason?`<div class="small late">✖ ${esc(l.lostReason)}</div>`:''}</td><td>${esc(l.contact)}</td><td><div class="tcall">${starsCard(l)}${callBtn(l)}</div></td><td><span class="tag">${esc(l.origin)}</span></td><td>${PLANS[l.plan][0]}</td><td><b>${brl(l.value)}</b></td><td>${avatar(l.who)}</td>
   <td><select class="pill" style="background:${stageColor(l.stage)}" onchange="moveLead('${l.id}',this.value)">${STAGES.map(s=>`<option value="${s[0]}" ${l.stage===s[0]?'selected':''}>${s[1]}</option>`).join('')}</select></td>
   <td><input type="date" value="${l.next||''}" onchange="S.leads.find(x=>x.id==='${l.id}').next=this.value;save();render()"></td>
   <td>${l.phone?`<a href="https://wa.me/${waNum(l.phone)}" target="_blank" title="WhatsApp" onclick="waOpen(event,this)">💬</a>`:''}</td></tr>`).join('')||'<tr><td colspan="10" class="empty">Nenhum lead ainda. Clique em “+ Novo lead” ou “Importar”.</td></tr>'}</tbody></table>`;
